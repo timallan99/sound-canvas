@@ -1,0 +1,1744 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <title>SoundCanvas — Draw Music</title>
+  <style>
+    :root {
+      --bg-top: #070b18;
+      --bg-bottom: #111830;
+      --bar-line: rgba(255, 255, 255, 0.06);
+      --dock-bg: rgba(13, 19, 38, 0.86);
+      --dock-border: rgba(255, 255, 255, 0.14);
+      --btn-bg: rgba(255, 255, 255, 0.09);
+      --btn-hover: rgba(255, 255, 255, 0.16);
+      --btn-text: #f8fafc;
+      --btn-active-bg: #38bdf8;
+      --btn-active-text: #041322;
+      --btn-play-bg: #22c55e;
+      --btn-play-text: #04200e;
+      --btn-clear-bg: rgba(244, 63, 94, 0.18);
+      --btn-clear-border: rgba(244, 63, 94, 0.45);
+      --btn-clear-text: #ffe4e6;
+      --hint-text: rgba(241, 245, 249, 0.72);
+      --modal-bg: rgba(15, 23, 42, 0.96);
+      --modal-text: #f8fafc;
+      --modal-muted: #94a3b8;
+      --chip-bg: rgba(255, 255, 255, 0.08);
+      --chip-active: #38bdf8;
+      --chip-active-text: #041322;
+      --focus-ring: #facc15;
+    }
+
+    body.light-theme {
+      --bg-top: #f4f7fc;
+      --bg-bottom: #e4edf9;
+      --bar-line: rgba(15, 23, 42, 0.07);
+      --dock-bg: rgba(255, 255, 255, 0.92);
+      --dock-border: rgba(15, 23, 42, 0.14);
+      --btn-bg: rgba(15, 23, 42, 0.06);
+      --btn-hover: rgba(15, 23, 42, 0.12);
+      --btn-text: #0f172a;
+      --btn-active-bg: #0284c7;
+      --btn-active-text: #ffffff;
+      --btn-play-bg: #16a34a;
+      --btn-play-text: #ffffff;
+      --btn-clear-bg: rgba(225, 29, 72, 0.12);
+      --btn-clear-border: rgba(225, 29, 72, 0.38);
+      --btn-clear-text: #9f1239;
+      --hint-text: rgba(15, 23, 42, 0.62);
+      --modal-bg: rgba(255, 255, 255, 0.98);
+      --modal-text: #0f172a;
+      --modal-muted: #475569;
+      --chip-bg: rgba(15, 23, 42, 0.07);
+      --chip-active: #0284c7;
+      --chip-active-text: #ffffff;
+      --focus-ring: #d97706;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: linear-gradient(180deg, var(--bg-top) 0%, var(--bg-bottom) 100%);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      touch-action: none;
+      overscroll-behavior: none;
+    }
+
+    #stage {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: none;
+      cursor: crosshair;
+    }
+
+    /* Gentle welcome prompt */
+    #hint {
+      position: fixed;
+      top: 42%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      text-align: center;
+      pointer-events: none;
+      color: var(--hint-text);
+      transition: opacity 0.6s ease;
+      padding: 0 24px;
+      width: 100%;
+      max-width: 560px;
+    }
+
+    #hint.hidden {
+      opacity: 0;
+    }
+
+    #hint h1 {
+      margin: 0 0 10px 0;
+      font-size: clamp(1.6rem, 4.5vw, 2.6rem);
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    #hint p {
+      margin: 0;
+      font-size: clamp(1.05rem, 2.8vw, 1.35rem);
+      font-weight: 500;
+      line-height: 1.45;
+    }
+
+    /* Subtle helper settings button in top-right */
+    #settingsBtn {
+      position: fixed;
+      top: max(14px, env(safe-area-inset-top));
+      right: max(14px, env(safe-area-inset-right));
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      border: 1px solid var(--dock-border);
+      background: var(--dock-bg);
+      color: var(--btn-text);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      opacity: 0.72;
+      transition: opacity 0.2s ease, transform 0.15s ease;
+      z-index: 20;
+    }
+
+    #settingsBtn:hover, #settingsBtn:focus-visible {
+      opacity: 1;
+      transform: scale(1.05);
+    }
+
+    /* Giant 3-button bottom dock */
+    #dock {
+      position: fixed;
+      left: 50%;
+      bottom: max(14px, env(safe-area-inset-bottom));
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: clamp(10px, 2.5vw, 22px);
+      padding: 10px 14px;
+      border-radius: 28px;
+      background: var(--dock-bg);
+      border: 1.5px solid var(--dock-border);
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.32);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      z-index: 20;
+      width: min(94vw, 580px);
+    }
+
+    .dock-btn {
+      flex: 1 1 0;
+      min-height: 68px;
+      padding: 10px 12px;
+      border-radius: 20px;
+      border: 2px solid transparent;
+      background: var(--btn-bg);
+      color: var(--btn-text);
+      font-size: clamp(0.95rem, 2.8vw, 1.15rem);
+      font-weight: 700;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      cursor: pointer;
+      transition: transform 0.12s ease, background 0.2s ease, box-shadow 0.2s ease;
+      white-space: nowrap;
+    }
+
+    .dock-btn svg {
+      width: 26px;
+      height: 26px;
+      flex-shrink: 0;
+    }
+
+    .dock-btn:active {
+      transform: scale(0.95);
+    }
+
+    #playBtn.playing {
+      background: var(--btn-play-bg);
+      color: var(--btn-play-text);
+      box-shadow: 0 0 22px rgba(34, 197, 94, 0.42);
+    }
+
+    #glideBtn.active {
+      background: var(--btn-active-bg);
+      color: var(--btn-active-text);
+      box-shadow: 0 0 22px rgba(56, 189, 248, 0.45);
+    }
+
+    #clearBtn {
+      background: var(--btn-clear-bg);
+      border-color: var(--btn-clear-border);
+      color: var(--btn-clear-text);
+    }
+
+    button:focus-visible {
+      outline: 4px solid var(--focus-ring);
+      outline-offset: 3px;
+    }
+
+    /* Settings Overlay */
+    #settingsOverlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.62);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 40;
+    }
+
+    #settingsOverlay.open {
+      display: flex;
+    }
+
+    #settingsPanel {
+      width: min(92vw, 420px);
+      max-height: 88vh;
+      overflow-y: auto;
+      background: var(--modal-bg);
+      color: var(--modal-text);
+      border: 1.5px solid var(--dock-border);
+      border-radius: 24px;
+      padding: 22px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 18px;
+    }
+
+    .panel-header h2 {
+      margin: 0;
+      font-size: 1.3rem;
+      font-weight: 700;
+    }
+
+    #closeSettingsBtn {
+      width: 44px;
+      height: 44px;
+      border-radius: 14px;
+      border: none;
+      background: var(--chip-bg);
+      color: var(--modal-text);
+      font-size: 1.4rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .setting-group {
+      margin-bottom: 18px;
+    }
+
+    .setting-label {
+      display: block;
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: var(--modal-muted);
+      margin-bottom: 8px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    .chip-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .chip {
+      flex: 1 1 0;
+      min-height: 48px;
+      padding: 10px 12px;
+      border-radius: 14px;
+      border: 1.5px solid transparent;
+      background: var(--chip-bg);
+      color: var(--modal-text);
+      font-size: 0.98rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .chip.selected {
+      background: var(--chip-active);
+      color: var(--chip-active-text);
+    }
+
+    .helper-note {
+      margin: 14px 0 0 0;
+      font-size: 0.85rem;
+      line-height: 1.5;
+      color: var(--modal-muted);
+      border-top: 1px solid var(--dock-border);
+      padding-top: 12px;
+    }
+
+    @media (min-width: 600px) {
+      .dock-btn {
+        flex-direction: row;
+        gap: 10px;
+        min-height: 72px;
+        font-size: 1.15rem;
+      }
+      .dock-btn svg {
+        width: 28px;
+        height: 28px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="stage" aria-label="Musical drawing canvas"></canvas>
+
+  <div id="hint" aria-live="polite">
+    <h1>Draw to make music</h1>
+    <p>Draw one line anywhere and listen to the whole orchestra play.</p>
+  </div>
+
+  <button id="settingsBtn" type="button" aria-label="Helper Settings" title="Helper Settings">
+    <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="3"></circle>
+      <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+    </svg>
+  </button>
+
+  <nav id="dock" aria-label="Main controls">
+    <button id="playBtn" class="dock-btn" type="button" aria-pressed="false" aria-label="Play music">
+      <svg id="playIcon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <polygon points="6,4 20,12 6,20"></polygon>
+      </svg>
+      <span id="playLabel">Play</span>
+    </button>
+
+    <button id="glideBtn" class="dock-btn" type="button" aria-pressed="false" aria-label="Hover Draw mode">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 3v3"></path>
+        <path d="M12 18v3"></path>
+        <path d="M3 12h3"></path>
+        <path d="M18 12h3"></path>
+        <circle cx="12" cy="12" r="4"></circle>
+      </svg>
+      <span>Hover Draw</span>
+    </button>
+
+    <button id="clearBtn" class="dock-btn" type="button" aria-label="Clear drawing">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M3 6h18"></path>
+        <path d="M8 6V4h8v2"></path>
+        <path d="M6 6l1 14h10l1-14"></path>
+      </svg>
+      <span>Clear</span>
+    </button>
+  </nav>
+
+  <div id="settingsOverlay" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+    <div id="settingsPanel">
+      <div class="panel-header">
+        <h2 id="settingsTitle">Helper Settings</h2>
+        <button id="closeSettingsBtn" type="button" aria-label="Close settings">&times;</button>
+      </div>
+
+      <div class="setting-group">
+        <span class="setting-label">Music Mood</span>
+        <div class="chip-row" data-setting="mood">
+          <button type="button" class="chip selected" data-value="sunny">Sunny</button>
+          <button type="button" class="chip" data-value="calm">Calm</button>
+          <button type="button" class="chip" data-value="dreamy">Dreamy</button>
+        </div>
+      </div>
+
+      <div class="setting-group">
+        <span class="setting-label">Speed</span>
+        <div class="chip-row" data-setting="speed">
+          <button type="button" class="chip" data-value="slow">Slow</button>
+          <button type="button" class="chip selected" data-value="normal">Normal</button>
+          <button type="button" class="chip" data-value="fast">Fast</button>
+        </div>
+      </div>
+
+      <div class="setting-group">
+        <span class="setting-label">Screen Look</span>
+        <div class="chip-row" data-setting="theme">
+          <button type="button" class="chip selected" data-value="dark">Dark Glow</button>
+          <button type="button" class="chip" data-value="light">Light</button>
+        </div>
+      </div>
+
+      <div class="setting-group">
+        <span class="setting-label">Start Music After Drawing</span>
+        <div class="chip-row" data-setting="autoPlay">
+          <button type="button" class="chip selected" data-value="on">On</button>
+          <button type="button" class="chip" data-value="off">Off</button>
+        </div>
+      </div>
+
+      <p class="helper-note">
+        <strong>Keyboard / Switch shortcuts:</strong> Space or Enter = Play/Pause &bull; G = Hover Draw (for eye-gaze, VOCAs, or TV remotes) &bull; C = Clear &bull; M = Change Mood.
+      </p>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // ============================================================
+      // 1. CONFIGURATION & HARMONIC PROGRESSIONS
+      // ============================================================
+      const TOTAL_STEPS = 32; // 4 bars x 8 eighth-notes
+      const STEPS_PER_BAR = 8;
+
+      const SPEED_DURATIONS = {
+        slow: 24,
+        normal: 16,
+        fast: 10
+      };
+
+      // MIDI note numbers for lush 4-bar progressions
+      // All in C major / A minor / D dorian parent pitch set for pure, clash-free harmony
+      const MOODS = {
+        sunny: {
+          scale: [48, 50, 52, 55, 57, 60, 62, 64, 67, 69, 72, 74, 76, 79, 81, 84],
+          bars: [
+            { root: 36, pass: 43, pad: [48, 52, 55, 59, 62], tones: [0, 4, 7, 11, 2] }, // Cmaj9
+            { root: 43, pass: 38, pad: [47, 50, 55, 57, 62], tones: [7, 11, 2, 9] },    // Gadd9
+            { root: 45, pass: 40, pad: [48, 52, 55, 57, 59], tones: [9, 0, 4, 7, 11] }, // Am9
+            { root: 41, pass: 45, pad: [48, 52, 53, 57, 60], tones: [5, 9, 0, 4, 7] }   // Fmaj9
+          ]
+        },
+        calm: {
+          scale: [50, 52, 53, 57, 60, 62, 64, 65, 69, 72, 74, 76, 77, 81, 84],
+          bars: [
+            { root: 38, pass: 45, pad: [50, 53, 57, 60, 64], tones: [2, 5, 9, 0, 4] }, // Dm9
+            { root: 43, pass: 38, pad: [47, 50, 52, 55, 59], tones: [7, 11, 2, 4] },   // G6
+            { root: 36, pass: 43, pad: [48, 52, 55, 59, 62], tones: [0, 4, 7, 11, 2] },// Cmaj9
+            { root: 45, pass: 40, pad: [48, 52, 57, 59, 64], tones: [9, 0, 4, 7, 11] } // Am9
+          ]
+        },
+        dreamy: {
+          scale: [45, 48, 50, 52, 55, 57, 60, 62, 64, 67, 69, 72, 74, 76, 79, 81],
+          bars: [
+            { root: 45, pass: 40, pad: [48, 52, 55, 59, 64], tones: [9, 0, 4, 7, 11] }, // Am9
+            { root: 41, pass: 48, pad: [48, 52, 57, 60, 64], tones: [5, 9, 0, 4, 7] },  // Fmaj9
+            { root: 36, pass: 43, pad: [48, 52, 55, 59, 62], tones: [0, 4, 7, 11, 2] }, // Cmaj9
+            { root: 43, pass: 38, pad: [47, 50, 55, 57, 62], tones: [7, 11, 2, 9] }     // Gadd9
+          ]
+        }
+      };
+
+      const settings = {
+        mood: 'sunny',
+        speed: 'normal',
+        theme: 'dark',
+        autoPlay: true
+      };
+
+      // ============================================================
+      // 2. APPLICATION STATE
+      // ============================================================
+      const canvas = document.getElementById('stage');
+      const ctx = canvas.getContext('2d');
+      const hintEl = document.getElementById('hint');
+      const playBtn = document.getElementById('playBtn');
+      const playLabel = document.getElementById('playLabel');
+      const playIcon = document.getElementById('playIcon');
+      const glideBtn = document.getElementById('glideBtn');
+      const clearBtn = document.getElementById('clearBtn');
+      const settingsBtn = document.getElementById('settingsBtn');
+      const settingsOverlay = document.getElementById('settingsOverlay');
+      const closeSettingsBtn = document.getElementById('closeSettingsBtn');
+
+      let width = window.innerWidth;
+      let height = window.innerHeight;
+      let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+      const strokes = [];           // Completed strokes (normalized x,y 0..1)
+      const activePointers = new Map(); // pointerId -> stroke in progress
+      const sparkles = [];          // Floating light motes
+      const ripples = [];           // Expanding note/tap rings
+
+      let isPlaying = false;
+      let glideMode = false;
+      let glideStroke = null;
+      let glideIdleTimer = null;
+      let hoverPos = { x: -100, y: -100, visible: false };
+
+      let playheadNorm = 0;         // 0..1 across canvas
+      let lastFrameTime = performance.now();
+      let lastStepIndex = -1;
+      let lastPlayedMidis = new Set();
+      let celloEnergy = 0;          // Drives visual cello wave along bottom
+      let celloFreqVisual = 110;
+      let audioLastLiveTime = 0;
+      let liveCelloActiveUntil = 0;
+
+      // ============================================================
+      // 3. PURE WEB AUDIO ORCHESTRAL ENGINE
+      // ============================================================
+      let audioCtx = null;
+      let masterGain = null;
+      let compressor = null;
+      let reverbNode = null;
+      let reverbSend = null;
+      let delayLeft = null;
+      let delayRight = null;
+      let delayFeedbackL = null;
+      let delayFeedbackR = null;
+      let delaySend = null;
+      let delayWet = null;
+
+      // Persistent bowed cello voice (for smooth portamento glides!)
+      let celloOsc1 = null;
+      let celloOsc2 = null;
+      let celloSub = null;
+      let celloFilter = null;
+      let celloGain = null;
+
+      function midiToFreq(midi) {
+        return 440 * Math.pow(2, (midi - 69) / 12);
+      }
+
+      function createImpulseResponse(context, durationSec, decay) {
+        const rate = context.sampleRate;
+        const length = Math.floor(rate * durationSec);
+        const impulse = context.createBuffer(2, length, rate);
+        for (let ch = 0; ch < 2; ch++) {
+          const data = impulse.getChannelData(ch);
+          let lp = 0;
+          for (let i = 0; i < length; i++) {
+            const t = i / length;
+            // Warm hall: soft early fade-in + exponential filtered tail
+            const env = Math.pow(1 - t, decay) * Math.min(1, i / (rate * 0.025));
+            const white = Math.random() * 2 - 1;
+            lp = lp * 0.72 + white * 0.28; // gentle low-pass warmth
+            data[i] = lp * env * 0.55;
+          }
+        }
+        return impulse;
+      }
+
+      function initAudio() {
+        if (!audioCtx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          audioCtx = new AudioContextClass();
+
+          // Master Dynamics Compressor (prevents clipping on dense drawings)
+          compressor = audioCtx.createDynamicsCompressor();
+          compressor.threshold.value = -16;
+          compressor.knee.value = 18;
+          compressor.ratio.value = 4;
+          compressor.attack.value = 0.008;
+          compressor.release.value = 0.22;
+
+          masterGain = audioCtx.createGain();
+          masterGain.gain.value = 0.88;
+
+          compressor.connect(masterGain);
+          masterGain.connect(audioCtx.destination);
+
+          // Procedural 2.6s Stereo Hall Reverb
+          reverbNode = audioCtx.createConvolver();
+          reverbNode.buffer = createImpulseResponse(audioCtx, 2.6, 2.6);
+          reverbSend = audioCtx.createGain();
+          reverbSend.gain.value = 0.42;
+          const reverbFilter = audioCtx.createBiquadFilter();
+          reverbFilter.type = 'lowpass';
+          reverbFilter.frequency.value = 3400;
+
+          reverbSend.connect(reverbNode);
+          reverbNode.connect(reverbFilter);
+          reverbFilter.connect(compressor);
+
+          // Tempo-Synced Dotted-Eighth Stereo Ping-Pong Delay
+          delaySend = audioCtx.createGain();
+          delaySend.gain.value = 0.24;
+          delayWet = audioCtx.createGain();
+          delayWet.gain.value = 0.65;
+
+          delayLeft = audioCtx.createDelay(2.0);
+          delayRight = audioCtx.createDelay(2.0);
+          delayFeedbackL = audioCtx.createGain();
+          delayFeedbackR = audioCtx.createGain();
+          delayFeedbackL.gain.value = 0.28;
+          delayFeedbackR.gain.value = 0.28;
+
+          const delayTone = audioCtx.createBiquadFilter();
+          delayTone.type = 'lowpass';
+          delayTone.frequency.value = 2400;
+
+          const panL = audioCtx.createStereoPanner ? audioCtx.createStereoPanner() : null;
+          const panR = audioCtx.createStereoPanner ? audioCtx.createStereoPanner() : null;
+
+          delaySend.connect(delayTone);
+          delayTone.connect(delayLeft);
+          delayLeft.connect(delayFeedbackL);
+          delayFeedbackL.connect(delayRight);
+          delayRight.connect(delayFeedbackR);
+          delayFeedbackR.connect(delayLeft);
+
+          if (panL && panR) {
+            panL.pan.value = -0.55;
+            panR.pan.value = 0.55;
+            delayLeft.connect(panL);
+            delayRight.connect(panR);
+            panL.connect(delayWet);
+            panR.connect(delayWet);
+          } else {
+            delayLeft.connect(delayWet);
+            delayRight.connect(delayWet);
+          }
+          delayWet.connect(compressor);
+          updateDelayTempo();
+
+          // Persistent Bowed Cello Section (with wood-body resonance + gentle vibrato)
+          celloOsc1 = audioCtx.createOscillator();
+          celloOsc2 = audioCtx.createOscillator();
+          celloSub = audioCtx.createOscillator();
+          celloOsc1.type = 'sawtooth';
+          celloOsc2.type = 'sawtooth';
+          celloSub.type = 'triangle';
+          celloOsc2.detune.value = 6; // Warm ensemble richness
+
+          const celloVib = audioCtx.createOscillator();
+          const celloVibGain = audioCtx.createGain();
+          celloVib.frequency.value = 4.6;
+          celloVibGain.gain.value = 1.6;
+          celloVib.connect(celloVibGain);
+          celloVibGain.connect(celloOsc1.frequency);
+          celloVibGain.connect(celloOsc2.frequency);
+
+          celloFilter = audioCtx.createBiquadFilter();
+          celloFilter.type = 'lowpass';
+          celloFilter.frequency.value = 480;
+          celloFilter.Q.value = 1.1;
+
+          // Subtle wooden cello body formant boost
+          const bodyPeak = audioCtx.createBiquadFilter();
+          bodyPeak.type = 'peaking';
+          bodyPeak.frequency.value = 220;
+          bodyPeak.Q.value = 1.8;
+          bodyPeak.gain.value = 4.2;
+
+          celloGain = audioCtx.createGain();
+          celloGain.gain.value = 0.0001;
+
+          const subGain = audioCtx.createGain();
+          subGain.gain.value = 0.45;
+          const sawGain = audioCtx.createGain();
+          sawGain.gain.value = 0.34;
+
+          celloOsc1.connect(sawGain);
+          celloOsc2.connect(sawGain);
+          celloSub.connect(subGain);
+          sawGain.connect(celloFilter);
+          subGain.connect(celloFilter);
+          celloFilter.connect(bodyPeak);
+          bodyPeak.connect(celloGain);
+          celloGain.connect(compressor);
+          celloGain.connect(reverbSend);
+
+          const now = audioCtx.currentTime;
+          celloOsc1.frequency.setValueAtTime(65.41, now);
+          celloOsc2.frequency.setValueAtTime(65.41, now);
+          celloSub.frequency.setValueAtTime(65.41, now);
+
+          celloOsc1.start(now);
+          celloOsc2.start(now);
+          celloSub.start(now);
+          celloVib.start(now);
+        }
+
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+      }
+
+      function updateDelayTempo() {
+        if (!audioCtx || !delayLeft || !delayRight) return;
+        const loopSec = SPEED_DURATIONS[settings.speed];
+        const stepSec = loopSec / TOTAL_STEPS; // eighth note
+        const dottedEighth = Math.min(1.2, stepSec * 1.5);
+        const now = audioCtx.currentTime;
+        delayLeft.delayTime.setTargetAtTime(dottedEighth, now, 0.08);
+        delayRight.delayTime.setTargetAtTime(dottedEighth * 0.75, now, 0.08);
+      }
+
+      function triggerCello(midi, durationSec, volume = 0.24) {
+        if (!audioCtx || !celloGain) return;
+        const now = audioCtx.currentTime;
+        const freq = midiToFreq(midi);
+        celloFreqVisual = freq;
+        celloEnergy = Math.min(1, celloEnergy + 0.65);
+
+        // Smooth portamento glide
+        celloOsc1.frequency.setTargetAtTime(freq, now, 0.09);
+        celloOsc2.frequency.setTargetAtTime(freq, now, 0.09);
+        celloSub.frequency.setTargetAtTime(freq, now, 0.09);
+
+        // Bow swell filter + envelope
+        celloFilter.frequency.cancelScheduledValues(now);
+        celloFilter.frequency.setTargetAtTime(320, now, 0.05);
+        celloFilter.frequency.linearRampToValueAtTime(760, now + Math.min(0.75, durationSec * 0.45));
+        celloFilter.frequency.linearRampToValueAtTime(420, now + durationSec);
+
+        celloGain.gain.cancelScheduledValues(now);
+        celloGain.gain.setTargetAtTime(volume, now, 0.22);
+        celloGain.gain.setTargetAtTime(0.0001, now + Math.max(0.35, durationSec * 0.85), 0.45);
+      }
+
+      function silenceCello() {
+        if (!audioCtx || !celloGain) return;
+        const now = audioCtx.currentTime;
+        celloGain.gain.cancelScheduledValues(now);
+        celloGain.gain.setTargetAtTime(0.0001, now, 0.25);
+      }
+
+      function triggerStringPad(midis, durationSec) {
+        if (!audioCtx) return;
+        const now = audioCtx.currentTime;
+        const groupGain = audioCtx.createGain();
+        const filter = audioCtx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(700, now);
+        filter.frequency.linearRampToValueAtTime(1450, now + durationSec * 0.45);
+        filter.frequency.linearRampToValueAtTime(650, now + durationSec);
+
+        const peak = 0.068 / Math.max(1, midis.length * 0.45);
+        groupGain.gain.setValueAtTime(0.0001, now);
+        groupGain.gain.linearRampToValueAtTime(peak, now + Math.min(1.1, durationSec * 0.35));
+        groupGain.gain.setValueAtTime(peak * 0.88, now + durationSec * 0.72);
+        groupGain.gain.exponentialRampToValueAtTime(0.0001, now + durationSec + 0.65);
+
+        filter.connect(groupGain);
+        groupGain.connect(compressor);
+        groupGain.connect(reverbSend);
+
+        midis.forEach((m, idx) => {
+          const osc = audioCtx.createOscillator();
+          osc.type = idx % 2 === 0 ? 'triangle' : 'sawtooth';
+          osc.frequency.setValueAtTime(midiToFreq(m), now);
+          osc.detune.setValueAtTime((idx - 2) * 4.5, now);
+          osc.connect(filter);
+          osc.start(now);
+          osc.stop(now + durationSec + 0.75);
+        });
+      }
+
+      // Auto-blended orchestral lead voice by pitch height:
+      // Low = Felt Piano/Marimba, Mid = Concert Harp + Warm Flute, High = Celesta Shimmer
+      function playOrchestralVoice(midi, { velocity = 0.22, duration = 1.1, pan = 0, delayAmt = 0.3, voiceHint = 'auto' } = {}) {
+        if (!audioCtx) return;
+        const now = audioCtx.currentTime;
+        const freq = midiToFreq(midi);
+
+        const outGain = audioCtx.createGain();
+        const panner = audioCtx.createStereoPanner ? audioCtx.createStereoPanner() : null;
+
+        if (panner) {
+          panner.pan.setValueAtTime(Math.max(-0.75, Math.min(0.75, pan)), now);
+          outGain.connect(panner);
+          panner.connect(compressor);
+          panner.connect(reverbSend);
+          if (delayAmt > 0) {
+            const dSend = audioCtx.createGain();
+            dSend.gain.value = delayAmt;
+            panner.connect(dSend);
+            dSend.connect(delaySend);
+          }
+        } else {
+          outGain.connect(compressor);
+          outGain.connect(reverbSend);
+        }
+
+        const mode = voiceHint !== 'auto'
+          ? voiceHint
+          : (midi < 60 ? 'felt' : midi < 74 ? 'harpFlute' : 'celesta');
+
+        if (mode === 'felt') {
+          // Warm Felt Piano / Soft Marimba
+          const osc1 = audioCtx.createOscillator();
+          const osc2 = audioCtx.createOscillator();
+          const filter = audioCtx.createBiquadFilter();
+          osc1.type = 'sine';
+          osc2.type = 'triangle';
+          osc1.frequency.setValueAtTime(freq, now);
+          osc2.frequency.setValueAtTime(freq * 2, now);
+
+          const h2Gain = audioCtx.createGain();
+          h2Gain.gain.setValueAtTime(0.22, now);
+          h2Gain.gain.exponentialRampToValueAtTime(0.01, now + 0.32);
+
+          filter.type = 'lowpass';
+          filter.frequency.setValueAtTime(1600, now);
+          filter.frequency.exponentialRampToValueAtTime(420, now + duration);
+
+          outGain.gain.setValueAtTime(0.0001, now);
+          outGain.gain.linearRampToValueAtTime(velocity * 1.05, now + 0.018);
+          outGain.gain.exponentialRampToValueAtTime(0.0001, now + duration + 0.25);
+
+          osc1.connect(filter);
+          osc2.connect(h2Gain);
+          h2Gain.connect(filter);
+          filter.connect(outGain);
+
+          osc1.start(now);
+          osc2.start(now);
+          osc1.stop(now + duration + 0.32);
+          osc2.stop(now + duration + 0.32);
+        } else if (mode === 'harpFlute' || mode === 'harp') {
+          // Concert Harp pluck + gentle airy flute bloom
+          const pluck = audioCtx.createOscillator();
+          const bloom = audioCtx.createOscillator();
+          const filter = audioCtx.createBiquadFilter();
+
+          pluck.type = 'triangle';
+          bloom.type = 'sine';
+          pluck.frequency.setValueAtTime(freq, now);
+          bloom.frequency.setValueAtTime(freq, now);
+
+          filter.type = 'lowpass';
+          filter.frequency.setValueAtTime(3200, now);
+          filter.frequency.exponentialRampToValueAtTime(880, now + duration);
+
+          const pluckGain = audioCtx.createGain();
+          pluckGain.gain.setValueAtTime(0.0001, now);
+          pluckGain.gain.linearRampToValueAtTime(velocity, now + 0.012);
+          pluckGain.gain.exponentialRampToValueAtTime(0.0001, now + duration + 0.35);
+
+          pluck.connect(filter);
+          filter.connect(pluckGain);
+          pluckGain.connect(outGain);
+
+          pluck.start(now);
+          pluck.stop(now + duration + 0.42);
+
+          if (mode === 'harpFlute') {
+            const fluteGain = audioCtx.createGain();
+            fluteGain.gain.setValueAtTime(0.0001, now);
+            fluteGain.gain.linearRampToValueAtTime(velocity * 0.42, now + 0.16);
+            fluteGain.gain.exponentialRampToValueAtTime(0.0001, now + duration + 0.45);
+            bloom.connect(fluteGain);
+            fluteGain.connect(outGain);
+            bloom.start(now);
+            bloom.stop(now + duration + 0.5);
+          }
+        } else {
+          // Shimmering Celesta / Soft Bell
+          const main = audioCtx.createOscillator();
+          const overtone = audioCtx.createOscillator();
+          main.type = 'sine';
+          overtone.type = 'sine';
+          main.frequency.setValueAtTime(freq, now);
+          overtone.frequency.setValueAtTime(freq * 3, now);
+
+          const ovGain = audioCtx.createGain();
+          ovGain.gain.setValueAtTime(velocity * 0.16, now);
+          ovGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.42);
+
+          outGain.gain.setValueAtTime(0.0001, now);
+          outGain.gain.linearRampToValueAtTime(velocity * 0.78, now + 0.01);
+          outGain.gain.exponentialRampToValueAtTime(0.0001, now + duration + 0.55);
+
+          main.connect(outGain);
+          overtone.connect(ovGain);
+          ovGain.connect(outGain);
+
+          main.start(now);
+          overtone.start(now);
+          main.stop(now + duration + 0.62);
+          overtone.stop(now + 0.48);
+        }
+      }
+
+      // ============================================================
+      // 4. MUSICAL MAPPING & 5-SHAPE RECOGNITION
+      // ============================================================
+      function yToMidi(yNorm, barIdx, preferChordTone = false) {
+        const mood = MOODS[settings.mood];
+        const scale = mood.scale;
+        const clamped = Math.max(0.04, Math.min(0.96, yNorm));
+        // Higher on screen = higher pitch
+        const idx = Math.round((1 - clamped) * (scale.length - 1));
+        const rawMidi = scale[Math.max(0, Math.min(scale.length - 1, idx))];
+
+        if (!preferChordTone) return rawMidi;
+
+        const bar = mood.bars[barIdx % 4];
+        // Snap gently to the nearest chord tone within +/- 2 semitones
+        let best = rawMidi;
+        let minDist = 99;
+        for (const candidate of scale) {
+          const pc = candidate % 12;
+          if (bar.tones.includes(pc)) {
+            const dist = Math.abs(candidate - rawMidi);
+            if (dist < minDist) {
+              minDist = dist;
+              best = candidate;
+            }
+          }
+        }
+        return minDist <= 3 ? best : rawMidi;
+      }
+
+      function yToColor(yNorm, alpha = 1) {
+        // Warm amber-gold (low) -> emerald/teal (mid) -> sky-cyan/violet (high)
+        const h = 28 + (1 - Math.max(0, Math.min(1, yNorm))) * 235;
+        const s = settings.theme === 'dark' ? 88 : 78;
+        const l = settings.theme === 'dark' ? 66 : 46;
+        return `hsla(${Math.round(h)}, ${s}%, ${l}%, ${alpha})`;
+      }
+
+      function analyzeStrokeShape(stroke) {
+        const pts = stroke.points;
+        if (pts.length <= 3) {
+          stroke.shape = 'dot';
+          return;
+        }
+
+        let totalLen = 0;
+        let minX = 1, maxX = 0, minY = 1, maxY = 0;
+        for (let i = 0; i < pts.length; i++) {
+          const p = pts[i];
+          if (p.x < minX) minX = p.x;
+          if (p.x > maxX) maxX = p.x;
+          if (p.y < minY) minY = p.y;
+          if (p.y > maxY) maxY = p.y;
+          if (i > 0) {
+            totalLen += Math.hypot(p.x - pts[i - 1].x, p.y - pts[i - 1].y);
+          }
+        }
+
+        const span = Math.hypot(maxX - minX, maxY - minY);
+        if (totalLen < 0.035 && span < 0.035) {
+          stroke.shape = 'dot';
+          return;
+        }
+
+        const first = pts[0];
+        const last = pts[pts.length - 1];
+        const endDist = Math.hypot(last.x - first.x, last.y - first.y);
+
+        // Circle / Closed Loop
+        if (totalLen > 0.14 && endDist < Math.max(0.08, span * 0.38)) {
+          stroke.shape = 'loop';
+          stroke.center = { x: (minX + maxX) * 0.5, y: (minY + maxY) * 0.5 };
+          return;
+        }
+
+        // Count vertical direction reversals (waves/zigzags) & sharp angles
+        let reversals = 0;
+        let sharpCorners = 0;
+        let lastDy = 0;
+        const step = Math.max(1, Math.floor(pts.length / 18));
+        for (let i = step; i < pts.length - step; i += step) {
+          const v1x = pts[i].x - pts[i - step].x;
+          const v1y = pts[i].y - pts[i - step].y;
+          const v2x = pts[i + step].x - pts[i].x;
+          const v2y = pts[i + step].y - pts[i].y;
+          const len1 = Math.hypot(v1x, v1y);
+          const len2 = Math.hypot(v2x, v2y);
+          if (len1 > 0.01 && len2 > 0.01) {
+            const dot = (v1x * v2x + v1y * v2y) / (len1 * len2);
+            if (dot < 0.25) sharpCorners++;
+          }
+          if (Math.abs(v1y) > 0.012) {
+            if (lastDy !== 0 && Math.sign(v1y) !== Math.sign(lastDy)) {
+              reversals++;
+            }
+            lastDy = v1y;
+          }
+        }
+
+        if (reversals >= 3) {
+          stroke.shape = 'wave';
+        } else if (sharpCorners >= 1 && sharpCorners <= 3 && totalLen > 0.12) {
+          stroke.shape = 'angle';
+        } else {
+          stroke.shape = 'line';
+        }
+      }
+
+      // ============================================================
+      // 5. SEQUENCER: ONE LINE = FULL ORCHESTRATION
+      // ============================================================
+      function spawnSparkle(xNorm, yNorm, color, count = 4) {
+        const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const n = reduced ? 1 : count;
+        for (let i = 0; i < n; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const speed = 0.25 + Math.random() * 0.9;
+          sparkles.push({
+            x: xNorm * width,
+            y: yNorm * height,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed - 0.35,
+            radius: 2.2 + Math.random() * 3.8,
+            life: 1,
+            decay: 0.014 + Math.random() * 0.014,
+            color
+          });
+        }
+      }
+
+      function spawnRipple(xNorm, yNorm, color, maxR = 64) {
+        ripples.push({
+          x: xNorm * width,
+          y: yNorm * height,
+          r: 8,
+          maxR,
+          life: 1,
+          color
+        });
+      }
+
+      function triggerStep(stepIdx) {
+        if (!strokes.length || !audioCtx) return;
+
+        const mood = MOODS[settings.mood];
+        const barIdx = Math.floor(stepIdx / STEPS_PER_BAR);
+        const stepInBar = stepIdx % STEPS_PER_BAR;
+        const bar = mood.bars[barIdx];
+        const loopSec = SPEED_DURATIONS[settings.speed];
+        const stepSec = loopSec / TOTAL_STEPS;
+        const barSec = stepSec * STEPS_PER_BAR;
+
+        // 1) Automatic Bowed Cello + Velvety String Pad across the 4-bar progression
+        if (stepInBar === 0) {
+          triggerCello(bar.root, barSec * 0.56, 0.24);
+          triggerStringPad(bar.pad, barSec * 1.05);
+        } else if (stepInBar === 4) {
+          triggerCello(bar.pass, barSec * 0.54, 0.20);
+        }
+
+        // 2) Sample strokes at this x-slice
+        const stepStart = stepIdx / TOTAL_STEPS;
+        const stepEnd = (stepIdx + 1) / TOTAL_STEPS;
+        const stepCenter = (stepStart + stepEnd) * 0.5;
+        const isStrongBeat = stepInBar % 2 === 0;
+
+        const candidates = [];
+        for (const stroke of strokes) {
+          let sumY = 0;
+          let hits = 0;
+          const pts = stroke.points;
+
+          // Check direct points or segments crossing this step slice
+          for (let i = 0; i < pts.length; i++) {
+            const p = pts[i];
+            if (p.x >= stepStart - 0.008 && p.x <= stepEnd + 0.008) {
+              sumY += p.y;
+              hits++;
+            } else if (i > 0) {
+              const prev = pts[i - 1];
+              if ((prev.x < stepCenter && p.x > stepCenter) || (prev.x > stepCenter && p.x < stepCenter)) {
+                const t = (stepCenter - prev.x) / (p.x - prev.x);
+                sumY += prev.y + (p.y - prev.y) * t;
+                hits++;
+              }
+            }
+          }
+
+          if (hits > 0) {
+            const avgY = sumY / hits;
+            candidates.push({
+              stroke,
+              y: avgY,
+              midi: yToMidi(avgY, barIdx, isStrongBeat)
+            });
+          }
+        }
+
+        const currentMidis = new Set();
+
+        if (candidates.length > 0) {
+          // Anti-clutter guardrail: max 2 distinct lead voices per step so scribbles stay calm
+          candidates.sort((a, b) => a.y - b.y);
+          const picked = [];
+          if (candidates.length === 1) {
+            picked.push(candidates[0]);
+          } else {
+            picked.push(candidates[0]); // Highest melody note
+            const lowest = candidates[candidates.length - 1];
+            if (Math.abs(lowest.midi - candidates[0].midi) >= 3) {
+              picked.push(lowest);
+            }
+          }
+
+          picked.forEach((item, idx) => {
+            const pan = (stepCenter - 0.5) * 1.1;
+            const color = yToColor(item.y, 1);
+            item.stroke.glow = 1;
+
+            // Sustain grace: if same pitch just rang on previous step, soften re-attack
+            const isRepeat = lastPlayedMidis.has(item.midi);
+            currentMidis.add(item.midi);
+
+            if (!isRepeat || isStrongBeat) {
+              const vel = isRepeat ? 0.11 : (idx === 0 ? 0.24 : 0.16);
+              playOrchestralVoice(item.midi, {
+                velocity: vel,
+                duration: stepSec * (isStrongBeat ? 2.8 : 2.0),
+                pan,
+                delayAmt: 0.34
+              });
+              spawnSparkle(stepCenter, item.y, color, isRepeat ? 2 : 5);
+              if (isStrongBeat) spawnRipple(stepCenter, item.y, color, 54);
+            }
+
+            // Shape-driven orchestral flourishes (subtle, musical, never cluttered)
+            if (idx === 0 && !isRepeat) {
+              if (item.stroke.shape === 'loop' && isStrongBeat) {
+                // Shimmering chord arpeggio on closed loops
+                const arp = [item.midi + 4, item.midi + 7, item.midi + 12];
+                arp.forEach((m, k) => {
+                  setTimeout(() => {
+                    if (isPlaying) {
+                      playOrchestralVoice(Math.min(84, m), {
+                        velocity: 0.11,
+                        duration: stepSec * 2.2,
+                        pan: pan * 0.7,
+                        voiceHint: 'celesta'
+                      });
+                    }
+                  }, (k + 1) * Math.min(130, stepSec * 280));
+                });
+                spawnRipple(stepCenter, item.y, color, 82);
+              } else if (item.stroke.shape === 'wave' && stepInBar % 2 === 1) {
+                // Delicate fluttering harp ornament on wave curves
+                setTimeout(() => {
+                  if (isPlaying) {
+                    const grace = yToMidi(Math.max(0.05, item.y - 0.08), barIdx, true);
+                    playOrchestralVoice(grace, {
+                      velocity: 0.11,
+                      duration: stepSec * 1.4,
+                      pan: -pan * 0.5,
+                      voiceHint: 'harp'
+                    });
+                  }
+                }, Math.min(120, stepSec * 450));
+              } else if (item.stroke.shape === 'angle' && isStrongBeat) {
+                // Warm open-fifth harmony swell
+                const fifth = Math.min(84, item.midi + 7);
+                playOrchestralVoice(fifth, {
+                  velocity: 0.12,
+                  duration: stepSec * 3.0,
+                  pan: -pan * 0.4,
+                  voiceHint: 'harpFlute'
+                });
+              } else if (item.stroke.shape === 'dot') {
+                // Resonant chime bell
+                playOrchestralVoice(Math.min(84, item.midi + 12), {
+                  velocity: 0.10,
+                  duration: stepSec * 3.2,
+                  pan,
+                  voiceHint: 'celesta'
+                });
+                spawnRipple(stepCenter, item.y, color, 72);
+              }
+            }
+          });
+        } else {
+          // 3) Call-and-Response Auto-Harp across empty spaces
+          // Ensures even ONE tiny line creates a full, breathing orchestral piece!
+          if (stepInBar === 0 || stepInBar === 3 || stepInBar === 6) {
+            const patternIdx = (barIdx * 3 + (stepInBar === 0 ? 0 : stepInBar === 3 ? 1 : 2)) % bar.pad.length;
+            const arpMidi = bar.pad[patternIdx] + 12;
+            const arpY = 0.25 + ((84 - arpMidi) / 36) * 0.5;
+            playOrchestralVoice(arpMidi, {
+              velocity: 0.11,
+              duration: stepSec * 2.6,
+              pan: (stepCenter - 0.5) * 0.85,
+              delayAmt: 0.4,
+              voiceHint: 'harp'
+            });
+            spawnSparkle(stepCenter, Math.max(0.15, Math.min(0.82, arpY)), yToColor(arpY, 0.75), 2);
+          }
+        }
+
+        lastPlayedMidis = currentMidis;
+      }
+
+      // Live drawing note preview (instant gentle cause-and-effect)
+      function playLivePreview(xNorm, yNorm, isFirstTouch = false) {
+        initAudio();
+        const nowMs = performance.now();
+        const barIdx = Math.min(3, Math.floor(xNorm * 4));
+        const bar = MOODS[settings.mood].bars[barIdx];
+
+        // Gentle live cello warmth if not already playing loop
+        if (!isPlaying && nowMs > liveCelloActiveUntil) {
+          triggerCello(bar.root, 2.2, 0.18);
+          liveCelloActiveUntil = nowMs + 1600;
+        }
+
+        if (!isFirstTouch && nowMs - audioLastLiveTime < 105) return;
+        audioLastLiveTime = nowMs;
+
+        const midi = yToMidi(yNorm, barIdx, isFirstTouch);
+        playOrchestralVoice(midi, {
+          velocity: isFirstTouch ? 0.24 : 0.16,
+          duration: isFirstTouch ? 1.4 : 0.9,
+          pan: (xNorm - 0.5) * 1.0,
+          delayAmt: 0.28
+        });
+
+        const color = yToColor(yNorm, 1);
+        spawnSparkle(xNorm, yNorm, color, isFirstTouch ? 6 : 2);
+        if (isFirstTouch) spawnRipple(xNorm, yNorm, color, 68);
+      }
+
+      // ============================================================
+      // 6. POINTER, MULTI-TOUCH & HOVER DRAW (GLIDE MODE)
+      // ============================================================
+      function getNormPos(e) {
+        const rect = canvas.getBoundingClientRect();
+        return {
+          x: Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width)),
+          y: Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height))
+        };
+      }
+
+      function startStrokeAt(pos) {
+        hintEl.classList.add('hidden');
+        const stroke = {
+          points: [pos],
+          shape: 'line',
+          glow: 0.8
+        };
+        playLivePreview(pos.x, pos.y, true);
+        return stroke;
+      }
+
+      function extendStroke(stroke, pos) {
+        const pts = stroke.points;
+        const last = pts[pts.length - 1];
+        const dist = Math.hypot(pos.x - last.x, pos.y - last.y);
+        if (dist < 0.008) return;
+        pts.push(pos);
+        stroke.glow = 0.7;
+        playLivePreview(pos.x, pos.y, false);
+      }
+
+      function finishStroke(stroke) {
+        if (!stroke || !stroke.points.length) return;
+        analyzeStrokeShape(stroke);
+        strokes.push(stroke);
+
+        // Keep canvas smooth even after lots of play (cap at 36 strokes)
+        if (strokes.length > 36) {
+          strokes.shift();
+        }
+
+        if (settings.autoPlay && !isPlaying) {
+          setPlaying(true);
+        }
+      }
+
+      canvas.addEventListener('pointerdown', (e) => {
+        if (settingsOverlay.classList.contains('open')) return;
+        e.preventDefault();
+        initAudio();
+        canvas.setPointerCapture && canvas.setPointerCapture(e.pointerId);
+        const pos = getNormPos(e);
+        const stroke = startStrokeAt(pos);
+        activePointers.set(e.pointerId, stroke);
+      });
+
+      canvas.addEventListener('pointermove', (e) => {
+        const pos = getNormPos(e);
+        hoverPos = { x: pos.x * width, y: pos.y * height, visible: true };
+
+        if (activePointers.has(e.pointerId)) {
+          e.preventDefault();
+          extendStroke(activePointers.get(e.pointerId), pos);
+          return;
+        }
+
+        // Hover Draw / Glide Mode (VOCAs, eye-gaze, mouse, Smart TV air-remote)
+        if (glideMode && !settingsOverlay.classList.contains('open')) {
+          initAudio();
+          if (!glideStroke) {
+            glideStroke = startStrokeAt(pos);
+          } else {
+            extendStroke(glideStroke, pos);
+          }
+          clearTimeout(glideIdleTimer);
+          glideIdleTimer = setTimeout(() => {
+            if (glideStroke) {
+              finishStroke(glideStroke);
+              glideStroke = null;
+            }
+          }, 520);
+        }
+      });
+
+      function endPointer(e) {
+        if (!activePointers.has(e.pointerId)) return;
+        const stroke = activePointers.get(e.pointerId);
+        activePointers.delete(e.pointerId);
+        finishStroke(stroke);
+      }
+
+      canvas.addEventListener('pointerup', endPointer);
+      canvas.addEventListener('pointercancel', endPointer);
+      canvas.addEventListener('pointerleave', () => {
+        hoverPos.visible = false;
+        if (glideStroke) {
+          clearTimeout(glideIdleTimer);
+          finishStroke(glideStroke);
+          glideStroke = null;
+        }
+      });
+
+      // ============================================================
+      // 7. CONTROLS & HELPER SETTINGS
+      // ============================================================
+      function setPlaying(nextState) {
+        initAudio();
+        if (nextState && strokes.length === 0) {
+          // Friendly nudge if user hits Play on an empty screen: draw a gentle starter ribbon!
+          const starter = {
+            points: [
+              { x: 0.14, y: 0.56 },
+              { x: 0.30, y: 0.44 },
+              { x: 0.50, y: 0.36 },
+              { x: 0.70, y: 0.46 },
+              { x: 0.86, y: 0.32 }
+            ],
+            shape: 'line',
+            glow: 1
+          };
+          strokes.push(starter);
+          hintEl.classList.add('hidden');
+        }
+
+        isPlaying = nextState;
+        playBtn.classList.toggle('playing', isPlaying);
+        playBtn.setAttribute('aria-pressed', String(isPlaying));
+        playBtn.setAttribute('aria-label', isPlaying ? 'Pause music' : 'Play music');
+        playLabel.textContent = isPlaying ? 'Pause' : 'Play';
+        playIcon.innerHTML = isPlaying
+          ? '<rect x="6" y="4" width="4.5" height="16" rx="1.5"></rect><rect x="13.5" y="4" width="4.5" height="16" rx="1.5"></rect>'
+          : '<polygon points="6,4 20,12 6,20"></polygon>';
+
+        if (isPlaying) {
+          lastFrameTime = performance.now();
+          lastStepIndex = -1;
+        } else {
+          silenceCello();
+          lastPlayedMidis.clear();
+        }
+      }
+
+      function toggleGlide() {
+        glideMode = !glideMode;
+        glideBtn.classList.toggle('active', glideMode);
+        glideBtn.setAttribute('aria-pressed', String(glideMode));
+        if (!glideMode && glideStroke) {
+          clearTimeout(glideIdleTimer);
+          finishStroke(glideStroke);
+          glideStroke = null;
+        }
+      }
+
+      function clearCanvas() {
+        strokes.length = 0;
+        activePointers.clear();
+        if (glideStroke) {
+          clearTimeout(glideIdleTimer);
+          glideStroke = null;
+        }
+        sparkles.length = 0;
+        ripples.length = 0;
+        setPlaying(false);
+        playheadNorm = 0;
+        hintEl.classList.remove('hidden');
+      }
+
+      playBtn.addEventListener('click', () => setPlaying(!isPlaying));
+      glideBtn.addEventListener('click', toggleGlide);
+      clearBtn.addEventListener('click', clearCanvas);
+
+      function openSettings() {
+        settingsOverlay.classList.add('open');
+        closeSettingsBtn.focus();
+      }
+
+      function closeSettings() {
+        settingsOverlay.classList.remove('open');
+        settingsBtn.focus();
+      }
+
+      settingsBtn.addEventListener('click', openSettings);
+      closeSettingsBtn.addEventListener('click', closeSettings);
+      settingsOverlay.addEventListener('click', (e) => {
+        if (e.target === settingsOverlay) closeSettings();
+      });
+
+      document.querySelectorAll('.chip-row').forEach((row) => {
+        const key = row.dataset.setting;
+        row.addEventListener('click', (e) => {
+          const btn = e.target.closest('.chip');
+          if (!btn) return;
+          row.querySelectorAll('.chip').forEach((c) => c.classList.remove('selected'));
+          btn.classList.add('selected');
+
+          const val = btn.dataset.value;
+          if (key === 'mood') {
+            settings.mood = val;
+          } else if (key === 'speed') {
+            settings.speed = val;
+            updateDelayTempo();
+          } else if (key === 'theme') {
+            settings.theme = val;
+            document.body.classList.toggle('light-theme', val === 'light');
+          } else if (key === 'autoPlay') {
+            settings.autoPlay = (val === 'on');
+          }
+        });
+      });
+
+      // Keyboard / Switch / Smart TV Remote support
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && settingsOverlay.classList.contains('open')) {
+          closeSettings();
+          return;
+        }
+        if (settingsOverlay.classList.contains('open')) return;
+
+        const key = e.key.toLowerCase();
+        if (e.code === 'Space' || e.key === 'Enter') {
+          if (document.activeElement && document.activeElement.tagName === 'BUTTON') return;
+          e.preventDefault();
+          setPlaying(!isPlaying);
+        } else if (key === 'g') {
+          e.preventDefault();
+          toggleGlide();
+        } else if (key === 'c' || e.key === 'Backspace' || e.key === 'Delete') {
+          e.preventDefault();
+          clearCanvas();
+        } else if (key === 'm') {
+          const order = ['sunny', 'calm', 'dreamy'];
+          const next = order[(order.indexOf(settings.mood) + 1) % order.length];
+          settings.mood = next;
+          document.querySelectorAll('[data-setting="mood"] .chip').forEach((c) => {
+            c.classList.toggle('selected', c.dataset.value === next);
+          });
+        } else if (key === 's') {
+          openSettings();
+        }
+      });
+
+      // ============================================================
+      // 8. CALM SENSORY VISUAL RENDERER
+      // ============================================================
+      function resize() {
+        width = window.innerWidth;
+        height = window.innerHeight;
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.floor(width * dpr);
+        canvas.height = Math.floor(height * dpr);
+        canvas.style.width = width + 'px';
+        canvas.style.height = height + 'px';
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      window.addEventListener('resize', resize);
+      resize();
+
+      function drawStroke(stroke, isLive = false) {
+        const pts = stroke.points;
+        if (!pts.length) return;
+
+        const glowBoost = stroke.glow || 0;
+        const avgY = pts.reduce((acc, p) => acc + p.y, 0) / pts.length;
+        const baseColor = yToColor(avgY, isLive ? 0.95 : 0.88);
+        const haloColor = yToColor(avgY, settings.theme === 'dark' ? (0.28 + glowBoost * 0.25) : (0.18 + glowBoost * 0.18));
+
+        if (pts.length === 1 || stroke.shape === 'dot') {
+          const p = pts[0];
+          const x = p.x * width;
+          const y = p.y * height;
+          const r = 11 + glowBoost * 7;
+
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(x, y, r * 2.1, 0, Math.PI * 2);
+          ctx.fillStyle = haloColor;
+          ctx.fill();
+
+          ctx.beginPath();
+          ctx.arc(x, y, r, 0, Math.PI * 2);
+          ctx.fillStyle = baseColor;
+          ctx.fill();
+          ctx.restore();
+          return;
+        }
+
+        // Smooth quadratic aurora ribbon
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+
+        // Outer luminous aura
+        ctx.beginPath();
+        ctx.moveTo(pts[0].x * width, pts[0].y * height);
+        for (let i = 1; i < pts.length - 1; i++) {
+          const xc = ((pts[i].x + pts[i + 1].x) * 0.5) * width;
+          const yc = ((pts[i].y + pts[i + 1].y) * 0.5) * height;
+          ctx.quadraticCurveTo(pts[i].x * width, pts[i].y * height, xc, yc);
+        }
+        const last = pts[pts.length - 1];
+        ctx.lineTo(last.x * width, last.y * height);
+
+        ctx.strokeStyle = haloColor;
+        ctx.lineWidth = 22 + glowBoost * 10;
+        ctx.stroke();
+
+        // Core ribbon with pitch gradient
+        const grad = ctx.createLinearGradient(0, height * 0.08, 0, height * 0.92);
+        grad.addColorStop(0, yToColor(0.08, 0.96));
+        grad.addColorStop(0.5, yToColor(0.5, 0.96));
+        grad.addColorStop(1, yToColor(0.92, 0.96));
+
+        ctx.strokeStyle = grad;
+        ctx.lineWidth = 7.5 + glowBoost * 3;
+        ctx.stroke();
+
+        // Crisp inner core highlight
+        ctx.strokeStyle = settings.theme === 'dark' ? 'rgba(255,255,255,0.65)' : 'rgba(255,255,255,0.75)';
+        ctx.lineWidth = 2.2;
+        ctx.stroke();
+
+        // Subtle halo indicator for closed loops
+        if (stroke.shape === 'loop' && stroke.center && isPlaying) {
+          const t = performance.now() * 0.0022;
+          const ox = stroke.center.x * width + Math.cos(t) * 18;
+          const oy = stroke.center.y * height + Math.sin(t) * 18;
+          ctx.beginPath();
+          ctx.arc(ox, oy, 4.5, 0, Math.PI * 2);
+          ctx.fillStyle = settings.theme === 'dark' ? 'rgba(255,255,255,0.8)' : baseColor;
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      function drawCelloWave(nowSec) {
+        if (celloEnergy < 0.01) return;
+        const baseY = height - 110;
+        const amp = 10 + celloEnergy * 24;
+        const freqFactor = 0.008 + (celloFreqVisual / 220) * 0.006;
+
+        ctx.save();
+        ctx.beginPath();
+        for (let x = 0; x <= width; x += 14) {
+          const y = baseY + Math.sin(x * freqFactor + nowSec * 2.2) * amp * Math.sin((x / width) * Math.PI);
+          if (x === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.strokeStyle = settings.theme === 'dark'
+          ? `rgba(251, 191, 36, ${0.14 + celloEnergy * 0.28})`
+          : `rgba(217, 119, 6, ${0.12 + celloEnergy * 0.24})`;
+        ctx.lineWidth = 4;
+        ctx.lineCap = 'round';
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function render(now) {
+        const dt = Math.min(0.1, (now - lastFrameTime) / 1000);
+        lastFrameTime = now;
+
+        // Advance playhead & trigger beat-quantized orchestration
+        if (isPlaying && strokes.length > 0) {
+          const loopSec = SPEED_DURATIONS[settings.speed];
+          playheadNorm = (playheadNorm + dt / loopSec) % 1;
+          const stepIdx = Math.floor(playheadNorm * TOTAL_STEPS);
+          if (stepIdx !== lastStepIndex) {
+            lastStepIndex = stepIdx;
+            triggerStep(stepIdx);
+          }
+        }
+
+        // Decay visual energy smoothly
+        celloEnergy = Math.max(0, celloEnergy - dt * 0.36);
+
+        ctx.clearRect(0, 0, width, height);
+
+        // Subtle 4-bar musical pulse dividers
+        ctx.save();
+        const isDark = settings.theme === 'dark';
+        const activeBar = isPlaying ? Math.floor(playheadNorm * 4) : -1;
+
+        for (let b = 0; b < 4; b++) {
+          const bx = (b / 4) * width;
+          if (b === activeBar) {
+            ctx.fillStyle = isDark ? 'rgba(56, 189, 248, 0.035)' : 'rgba(2, 132, 199, 0.045)';
+            ctx.fillRect(bx, 0, width / 4, height);
+          }
+          if (b > 0) {
+            ctx.beginPath();
+            ctx.moveTo(bx, 0);
+            ctx.lineTo(bx, height);
+            ctx.strokeStyle = isDark ? 'rgba(255, 255, 255, 0.055)' : 'rgba(15, 23, 42, 0.065)';
+            ctx.lineWidth = 1;
+            ctx.stroke();
+          }
+        }
+        ctx.restore();
+
+        // Gentle breathing Cello wave along bottom
+        drawCelloWave(now * 0.001);
+
+        // Completed strokes
+        for (const stroke of strokes) {
+          if (stroke.glow > 0) {
+            stroke.glow = Math.max(0, stroke.glow - dt * 1.8);
+          }
+          drawStroke(stroke, false);
+        }
+
+        // Active live strokes
+        for (const stroke of activePointers.values()) {
+          drawStroke(stroke, true);
+        }
+        if (glideStroke) {
+          drawStroke(glideStroke, true);
+        }
+
+        // Expanding ripples
+        for (let i = ripples.length - 1; i >= 0; i--) {
+          const rp = ripples[i];
+          rp.r += (rp.maxR - rp.r) * 0.08 + 0.6;
+          rp.life -= 0.024;
+          if (rp.life <= 0) {
+            ripples.splice(i, 1);
+            continue;
+          }
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(rp.x, rp.y, rp.r, 0, Math.PI * 2);
+          ctx.strokeStyle = rp.color.replace(/[\d.]+\)$/, `${(rp.life * 0.65).toFixed(2)})`);
+          ctx.lineWidth = 2.5;
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Floating light motes
+        for (let i = sparkles.length - 1; i >= 0; i--) {
+          const sp = sparkles[i];
+          sp.x += sp.vx;
+          sp.y += sp.vy;
+          sp.life -= sp.decay;
+          if (sp.life <= 0) {
+            sparkles.splice(i, 1);
+            continue;
+          }
+          ctx.save();
+          ctx.globalAlpha = sp.life;
+          ctx.beginPath();
+          ctx.arc(sp.x, sp.y, sp.radius * sp.life, 0, Math.PI * 2);
+          ctx.fillStyle = sp.color;
+          ctx.fill();
+          ctx.restore();
+        }
+
+        // Aurora Playhead beam
+        if (isPlaying) {
+          const px = playheadNorm * width;
+          ctx.save();
+          const beam = ctx.createLinearGradient(px - 26, 0, px + 26, 0);
+          beam.addColorStop(0, 'rgba(56, 189, 248, 0)');
+          beam.addColorStop(0.5, isDark ? 'rgba(125, 211, 252, 0.28)' : 'rgba(2, 132, 199, 0.22)');
+          beam.addColorStop(1, 'rgba(56, 189, 248, 0)');
+          ctx.fillStyle = beam;
+          ctx.fillRect(px - 26, 0, 52, height);
+
+          ctx.beginPath();
+          ctx.moveTo(px, 0);
+          ctx.lineTo(px, height);
+          ctx.strokeStyle = isDark ? 'rgba(224, 242, 254, 0.78)' : 'rgba(2, 132, 199, 0.68)';
+          ctx.lineWidth = 2.5;
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Hover Draw (Glide Mode) cursor halo
+        if (glideMode && hoverPos.visible) {
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(hoverPos.x, hoverPos.y, 24, 0, Math.PI * 2);
+          ctx.strokeStyle = isDark ? 'rgba(56, 189, 248, 0.75)' : 'rgba(2, 132, 199, 0.75)';
+          ctx.lineWidth = 3;
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.arc(hoverPos.x, hoverPos.y, 6, 0, Math.PI * 2);
+          ctx.fillStyle = isDark ? '#7dd3fc' : '#0284c7';
+          ctx.fill();
+          ctx.restore();
+        }
+
+        requestAnimationFrame(render);
+      }
+
+      requestAnimationFrame(render);
+    })();
+  </script>
+</body>
+</html>
