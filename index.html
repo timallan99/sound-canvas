@@ -2,2212 +2,1881 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <!-- Required for YouTube IFrame API embeds on HTTPS (prevents Error 153 on GitHub Pages) -->
-  <meta name="referrer" content="strict-origin-when-cross-origin" />
-  <title>Video Switcher — Big Cook, Little Cook &amp; The Lion Sleeps Tonight</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <title>SoundCanvas — Draw Music</title>
   <style>
-    /* =========================================================================
-       DESIGN TOKENS & RESET (Zero external CSS/JS dependencies)
-       ========================================================================= */
     :root {
-      --bg-dark: #0b0f19;
-      --bg-card: #131a2a;
-      --bg-card-hover: #1a2338;
-      --text-primary: #f8fafc;
-      --text-muted: #94a3b8;
-      --blue: #3b82f6;
-      --blue-deep: #2563eb;
-      --blue-glow: rgba(59, 130, 246, 0.35);
-      --yellow: #facc15;
-      --yellow-deep: #eab308;
-      --yellow-glow: rgba(250, 204, 21, 0.32);
-      --green: #22c55e;
-      --red: #ef4444;
-      --ui-alpha: 0.42;
-      --radius-xl: 32px;
-      --radius-lg: 22px;
-      --radius-md: 14px;
-      --radius-sm: 10px;
-      --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --bg-top: #070b18;
+      --bg-bottom: #111830;
+      --bar-line: rgba(255, 255, 255, 0.06);
+      --dock-bg: rgba(13, 19, 38, 0.86);
+      --dock-border: rgba(255, 255, 255, 0.14);
+      --btn-bg: rgba(255, 255, 255, 0.09);
+      --btn-hover: rgba(255, 255, 255, 0.16);
+      --btn-text: #f8fafc;
+      --btn-active-bg: #38bdf8;
+      --btn-active-text: #041322;
+      --btn-play-bg: #22c55e;
+      --btn-play-text: #04200e;
+      --btn-clear-bg: rgba(244, 63, 94, 0.18);
+      --btn-clear-border: rgba(244, 63, 94, 0.45);
+      --btn-clear-text: #ffe4e6;
+      --hint-text: rgba(241, 245, 249, 0.72);
+      --modal-bg: rgba(15, 23, 42, 0.96);
+      --modal-text: #f8fafc;
+      --modal-muted: #94a3b8;
+      --chip-bg: rgba(255, 255, 255, 0.08);
+      --chip-active: #38bdf8;
+      --chip-active-text: #041322;
+      --focus-ring: #facc15;
     }
 
-    *, *::before, *::after {
+    body.light-theme {
+      --bg-top: #f4f7fc;
+      --bg-bottom: #e4edf9;
+      --bar-line: rgba(15, 23, 42, 0.07);
+      --dock-bg: rgba(255, 255, 255, 0.92);
+      --dock-border: rgba(15, 23, 42, 0.14);
+      --btn-bg: rgba(15, 23, 42, 0.06);
+      --btn-hover: rgba(15, 23, 42, 0.12);
+      --btn-text: #0f172a;
+      --btn-active-bg: #0284c7;
+      --btn-active-text: #ffffff;
+      --btn-play-bg: #16a34a;
+      --btn-play-text: #ffffff;
+      --btn-clear-bg: rgba(225, 29, 72, 0.12);
+      --btn-clear-border: rgba(225, 29, 72, 0.38);
+      --btn-clear-text: #9f1239;
+      --hint-text: rgba(15, 23, 42, 0.62);
+      --modal-bg: rgba(255, 255, 255, 0.98);
+      --modal-text: #0f172a;
+      --modal-muted: #475569;
+      --chip-bg: rgba(15, 23, 42, 0.07);
+      --chip-active: #0284c7;
+      --chip-active-text: #ffffff;
+      --focus-ring: #d97706;
+    }
+
+    * {
       box-sizing: border-box;
-      margin: 0;
-      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
     }
 
     html, body {
+      margin: 0;
+      padding: 0;
       width: 100%;
       height: 100%;
       overflow: hidden;
-      background-color: var(--bg-dark);
-      color: var(--text-primary);
-      font-family: var(--font-sans);
-      -webkit-font-smoothing: antialiased;
-      user-select: none;
+      background: linear-gradient(180deg, var(--bg-top) 0%, var(--bg-bottom) 100%);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      touch-action: none;
+      overscroll-behavior: none;
     }
 
-    /* Hide cursor globally during unobstructed playback when staff UI is asleep */
-    body.hide-cursor,
-    body.hide-cursor * {
-      cursor: none !important;
-    }
-
-    .hidden {
-      display: none !important;
-    }
-
-    button {
-      font-family: inherit;
-      cursor: pointer;
-      border: none;
-      outline: none;
-      background: none;
-      color: inherit;
-    }
-
-    button:focus-visible {
-      outline: 2px solid #ffffff;
-      outline-offset: 2px;
-    }
-
-    /* =========================================================================
-       1. START SESSION OVERLAY (UNLOCKS UNMUTED AUTOPLAY FOR GAMEPAD)
-       ========================================================================= */
-    #startup-screen {
+    #stage {
       position: fixed;
       inset: 0;
-      z-index: 100;
-      background: radial-gradient(circle at top, #172036 0%, var(--bg-dark) 72%);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 2rem;
-      text-align: center;
-    }
-
-    .startup-card {
-      max-width: 680px;
-      width: 100%;
-      background: rgba(19, 26, 42, 0.88);
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      border-radius: var(--radius-xl);
-      padding: 2.75rem 2.25rem;
-      box-shadow: 0 28px 64px rgba(0, 0, 0, 0.6);
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 1.4rem;
-    }
-
-    .startup-title {
-      font-size: clamp(1.9rem, 4vw, 2.7rem);
-      font-weight: 800;
-      letter-spacing: -0.025em;
-    }
-
-    .startup-desc {
-      font-size: clamp(1rem, 2vw, 1.18rem);
-      color: var(--text-muted);
-      line-height: 1.55;
-      max-width: 520px;
-    }
-
-    .btn-primary-large {
-      width: 100%;
-      max-width: 480px;
-      padding: 1.3rem 2rem;
-      font-size: clamp(1.15rem, 2.2vw, 1.4rem);
-      font-weight: 800;
-      color: #ffffff;
-      background: linear-gradient(135deg, #3b82f6, #1d4ed8);
-      border-radius: var(--radius-md);
-      box-shadow: 0 12px 32px rgba(37, 99, 235, 0.45);
-      transition: transform 0.15s ease, filter 0.15s ease, box-shadow 0.15s ease;
-    }
-
-    .btn-primary-large:hover {
-      transform: translateY(-2px);
-      filter: brightness(1.08);
-      box-shadow: 0 16px 38px rgba(37, 99, 235, 0.6);
-    }
-
-    .btn-primary-large:active {
-      transform: scale(0.98);
-    }
-
-    .btn-secondary {
-      padding: 0.78rem 1.4rem;
-      font-size: 0.96rem;
-      font-weight: 600;
-      color: var(--text-primary);
-      background: rgba(148, 163, 184, 0.14);
-      border: 1px solid rgba(255, 255, 255, 0.18);
-      border-radius: var(--radius-sm);
-      transition: background 0.15s ease;
-    }
-
-    .btn-secondary:hover {
-      background: rgba(148, 163, 184, 0.26);
-    }
-
-    .hw-status-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.6rem;
-      padding: 0.6rem 1.15rem;
-      border-radius: 999px;
-      background: rgba(11, 15, 25, 0.85);
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      font-size: 0.92rem;
-      color: var(--text-muted);
-      flex-wrap: wrap;
-      justify-content: center;
-    }
-
-    .hw-dot {
-      width: 11px;
-      height: 11px;
-      border-radius: 50%;
-      background: #64748b;
-      flex-shrink: 0;
-      transition: background 0.2s ease, box-shadow 0.2s ease;
-    }
-
-    .hw-dot.connected {
-      background: var(--green);
-      box-shadow: 0 0 12px rgba(34, 197, 94, 0.85);
-    }
-
-    .hw-note {
-      font-size: 0.86rem;
-      color: #64748b;
-    }
-
-    /* =========================================================================
-       2. CHOICE MENU (ZERO-CLUTTER TWO-TILE LAYOUT)
-       ========================================================================= */
-    #choice-screen {
-      position: fixed;
-      inset: 0;
-      z-index: 20;
-      background: var(--bg-dark);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: clamp(1.25rem, 3.2vw, 3rem);
-    }
-
-    .choice-grid {
       width: 100%;
       height: 100%;
-      max-width: 1680px;
-      max-height: 86vh;
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: clamp(1.5rem, 3.5vw, 3rem);
+      display: block;
+      touch-action: none;
+      cursor: crosshair;
     }
 
-    @media (max-width: 768px) {
-      .choice-grid {
-        grid-template-columns: 1fr;
-        grid-template-rows: 1fr 1fr;
-        max-height: 92vh;
-      }
-    }
-
-    .choice-card {
-      position: relative;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: space-between;
-      background: var(--bg-card);
-      border-radius: var(--radius-xl);
-      padding: clamp(1.25rem, 2.6vw, 2.5rem);
-      cursor: pointer;
-      transition: transform 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
-      overflow: hidden;
+    /* Gentle welcome prompt */
+    #hint {
+      position: fixed;
+      top: 42%;
+      left: 50%;
+      transform: translate(-50%, -50%);
       text-align: center;
-    }
-
-    .choice-card.blue {
-      border: 8px solid var(--blue);
-      box-shadow: 0 0 48px var(--blue-glow), inset 0 0 28px rgba(59, 130, 246, 0.12);
-    }
-
-    .choice-card.yellow {
-      border: 8px solid var(--yellow);
-      box-shadow: 0 0 48px var(--yellow-glow), inset 0 0 28px rgba(250, 204, 21, 0.12);
-    }
-
-    .choice-card:hover {
-      transform: scale(1.015);
-      background: var(--bg-card-hover);
-    }
-
-    /* Brief tactile visual pulse on switch activation */
-    .choice-card.activated.blue {
-      transform: scale(1.03);
-      background: var(--blue-deep);
-      box-shadow: 0 0 90px rgba(59, 130, 246, 0.9);
-    }
-
-    .choice-card.activated.yellow {
-      transform: scale(1.03);
-      background: var(--yellow-deep);
-      box-shadow: 0 0 90px rgba(250, 204, 21, 0.9);
-    }
-
-    .choice-card.activated.yellow .choice-title {
-      color: #0b0f19;
-    }
-
-    .choice-art-wrap {
-      flex: 1;
+      pointer-events: none;
+      color: var(--hint-text);
+      transition: opacity 0.6s ease;
+      padding: 0 24px;
       width: 100%;
-      min-height: 0;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 0.5rem;
+      max-width: 560px;
     }
 
-    .choice-svg {
-      width: min(100%, 380px);
-      height: min(100%, 320px);
-      filter: drop-shadow(0 12px 24px rgba(0, 0, 0, 0.45));
+    #hint.hidden {
+      opacity: 0;
     }
 
-    .choice-title {
-      margin-top: clamp(0.75rem, 1.8vw, 1.5rem);
-      font-size: clamp(1.75rem, 3.6vw, 3.2rem);
-      font-weight: 900;
-      line-height: 1.12;
-      color: #ffffff;
+    #hint h1 {
+      margin: 0 0 10px 0;
+      font-size: clamp(1.6rem, 4.5vw, 2.6rem);
+      font-weight: 700;
       letter-spacing: -0.02em;
     }
 
-    /* =========================================================================
-       3. FULLSCREEN VIDEO PLAYER SCREEN & PROTECTIVE SHIELD
-       ========================================================================= */
-    #player-screen {
+    #hint p {
+      margin: 0;
+      font-size: clamp(1.05rem, 2.8vw, 1.35rem);
+      font-weight: 500;
+      line-height: 1.45;
+    }
+
+    /* Subtle top-right helper buttons (Fullscreen + Settings) */
+    #topTools {
       position: fixed;
-      inset: 0;
-      z-index: 30;
-      width: 100vw;
-      height: 100vh;
-      background: #000000;
+      top: max(14px, env(safe-area-inset-top));
+      right: max(14px, env(safe-area-inset-right));
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      z-index: 20;
     }
 
-    #yt-player-container {
-      width: 100%;
-      height: 100%;
-    }
-
-    #yt-player-container iframe {
-      width: 100%;
-      height: 100%;
-      border: 0;
-    }
-
-    /* Transparent shield prevents stray clicks from trapping keyboard focus in YouTube */
-    #player-shield {
-      position: absolute;
-      inset: 0;
-      z-index: 35;
-      background: transparent;
-      pointer-events: auto;
-    }
-
-    /* When staff clicks "Unlock Native YT", shield lets mouse clicks pass through */
-    #player-screen.native-unlocked #player-shield {
-      pointer-events: none;
-    }
-
-    /* Friendly YouTube Error Overlay */
-    #player-error-overlay {
-      position: absolute;
-      inset: 0;
-      z-index: 45;
-      background: rgba(11, 15, 25, 0.96);
+    .top-icon-btn {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      border: 1px solid var(--dock-border);
+      background: var(--dock-bg);
+      color: var(--btn-text);
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 2rem;
+      cursor: pointer;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      opacity: 0.72;
+      transition: opacity 0.2s ease, transform 0.15s ease, background 0.2s ease;
     }
 
-    .error-box {
-      max-width: 580px;
-      width: 100%;
-      background: var(--bg-card);
-      border: 2px solid var(--red);
-      border-radius: var(--radius-lg);
-      padding: 2rem;
-      text-align: center;
-      display: flex;
-      flex-direction: column;
-      gap: 1.1rem;
-      align-items: center;
+    .top-icon-btn:hover, .top-icon-btn:focus-visible {
+      opacity: 1;
+      transform: scale(1.05);
     }
 
-    .error-box h2 {
-      font-size: 1.55rem;
-      color: #fca5a5;
+    .top-icon-btn.hidden {
+      display: none;
     }
 
-    .error-box p {
-      font-size: 1.02rem;
-      color: var(--text-muted);
-      line-height: 1.5;
-    }
-
-    /* =========================================================================
-       4. TRANSLUCENT FLOATING STAFF CONTROL BAR (HIDDEN BY DEFAULT)
-       ========================================================================= */
-    #staff-bar {
+    /* Giant 3-button bottom dock */
+    #dock {
       position: fixed;
       left: 50%;
-      bottom: 20px;
-      transform: translateX(-50%) translateY(14px);
-      z-index: 60;
-      width: min(94vw, 1080px);
-      padding: 0.7rem 1rem 0.75rem;
-      border-radius: 20px;
-      background: rgba(15, 23, 42, var(--ui-alpha));
-      backdrop-filter: blur(14px) saturate(140%);
-      -webkit-backdrop-filter: blur(14px) saturate(140%);
-      border: 1px solid rgba(255, 255, 255, 0.16);
-      box-shadow: 0 14px 40px rgba(0, 0, 0, 0.38);
-      color: #ffffff;
-      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+      bottom: max(14px, env(safe-area-inset-bottom));
+      transform: translateX(-50%);
       display: flex;
-      flex-direction: column;
-      gap: 0.55rem;
-
-      /* Completely invisible & non-interactive when asleep */
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.28s ease, transform 0.28s ease;
-    }
-
-    #staff-bar.awake {
-      opacity: 1;
-      pointer-events: auto;
-      transform: translateX(-50%) translateY(0);
-    }
-
-    /* Timeline row */
-    .bar-timeline-row {
-      display: flex;
-      align-items: center;
-      gap: 0.75rem;
-      width: 100%;
-    }
-
-    .time-label {
-      font-size: 0.82rem;
-      font-weight: 700;
-      font-variant-numeric: tabular-nums;
-      color: rgba(255, 255, 255, 0.92);
-      min-width: 54px;
-      text-align: center;
-    }
-
-    .timeline-slider {
-      flex: 1;
-      -webkit-appearance: none;
-      appearance: none;
-      height: 6px;
-      border-radius: 999px;
-      background: rgba(255, 255, 255, 0.24);
-      cursor: pointer;
-      outline: none;
-    }
-
-    .timeline-slider::-webkit-slider-thumb {
-      -webkit-appearance: none;
-      appearance: none;
-      width: 16px;
-      height: 16px;
-      border-radius: 50%;
-      background: #ffffff;
-      box-shadow: 0 0 8px rgba(0, 0, 0, 0.6);
-      cursor: pointer;
-      transition: transform 0.12s ease;
-    }
-
-    .timeline-slider::-webkit-slider-thumb:hover {
-      transform: scale(1.2);
-    }
-
-    .timeline-slider::-moz-range-thumb {
-      width: 16px;
-      height: 16px;
-      border: none;
-      border-radius: 50%;
-      background: #ffffff;
-      box-shadow: 0 0 8px rgba(0, 0, 0, 0.6);
-      cursor: pointer;
-    }
-
-    /* Controls row */
-    .bar-controls-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 0.5rem;
-      flex-wrap: wrap;
-    }
-
-    .bar-group {
-      display: flex;
-      align-items: center;
-      gap: 0.35rem;
-      flex-wrap: wrap;
-    }
-
-    .bar-btn {
-      display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 0.35rem;
-      height: 36px;
-      padding: 0 0.65rem;
-      border-radius: 10px;
-      font-size: 0.82rem;
+      gap: clamp(10px, 2.5vw, 22px);
+      padding: 10px 14px;
+      border-radius: 28px;
+      background: var(--dock-bg);
+      border: 1.5px solid var(--dock-border);
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.32);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      z-index: 20;
+      width: min(94vw, 580px);
+    }
+
+    .dock-btn {
+      flex: 1 1 0;
+      min-height: 68px;
+      padding: 10px 12px;
+      border-radius: 20px;
+      border: 2px solid transparent;
+      background: var(--btn-bg);
+      color: var(--btn-text);
+      font-size: clamp(0.95rem, 2.8vw, 1.15rem);
       font-weight: 700;
-      color: #ffffff;
-      background: rgba(255, 255, 255, 0.08);
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      transition: background 0.15s ease, transform 0.1s ease, border-color 0.15s ease;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      cursor: pointer;
+      transition: transform 0.12s ease, background 0.2s ease, box-shadow 0.2s ease;
       white-space: nowrap;
     }
 
-    .bar-btn:hover {
-      background: rgba(255, 255, 255, 0.2);
-      border-color: rgba(255, 255, 255, 0.28);
-    }
-
-    .bar-btn:active {
-      transform: scale(0.95);
-    }
-
-    .bar-btn.active-state {
-      background: rgba(59, 130, 246, 0.55);
-      border-color: rgba(147, 197, 253, 0.7);
-    }
-
-    .bar-btn.quick-blue {
-      border-color: rgba(59, 130, 246, 0.65);
-      background: rgba(59, 130, 246, 0.22);
-    }
-
-    .bar-btn.quick-blue:hover {
-      background: rgba(59, 130, 246, 0.45);
-    }
-
-    .bar-btn.quick-yellow {
-      border-color: rgba(250, 204, 21, 0.65);
-      background: rgba(250, 204, 21, 0.2);
-    }
-
-    .bar-btn.quick-yellow:hover {
-      background: rgba(250, 204, 21, 0.4);
-    }
-
-    .bar-btn svg {
-      width: 17px;
-      height: 17px;
+    .dock-btn svg {
+      width: 26px;
+      height: 26px;
       flex-shrink: 0;
     }
 
-    .volume-slider {
-      width: 72px;
-      -webkit-appearance: none;
-      appearance: none;
-      height: 5px;
-      border-radius: 999px;
-      background: rgba(255, 255, 255, 0.26);
-      cursor: pointer;
-      outline: none;
+    .dock-btn:active {
+      transform: scale(0.95);
     }
 
-    .volume-slider::-webkit-slider-thumb {
-      -webkit-appearance: none;
-      appearance: none;
-      width: 13px;
-      height: 13px;
-      border-radius: 50%;
-      background: #ffffff;
-      cursor: pointer;
+    #playBtn.playing {
+      background: var(--btn-play-bg);
+      color: var(--btn-play-text);
+      box-shadow: 0 0 22px rgba(34, 197, 94, 0.42);
     }
 
-    .volume-slider::-moz-range-thumb {
-      width: 13px;
-      height: 13px;
-      border: none;
-      border-radius: 50%;
-      background: #ffffff;
-      cursor: pointer;
+    #glideBtn.active {
+      background: var(--btn-active-bg);
+      color: var(--btn-active-text);
+      box-shadow: 0 0 22px rgba(56, 189, 248, 0.45);
     }
 
-    /* =========================================================================
-       CORNER STAFF PILLS (COMPLETELY INVISIBLE UNTIL MOUSE MOVEMENT)
-       ========================================================================= */
-    #choice-staff-pill {
-      position: fixed;
-      top: 16px;
-      right: 16px;
-      z-index: 60;
-      display: flex;
-      align-items: center;
-      gap: 0.4rem;
-      padding: 0.4rem 0.55rem;
-      border-radius: 999px;
-      background: rgba(15, 23, 42, var(--ui-alpha));
-      backdrop-filter: blur(14px) saturate(140%);
-      -webkit-backdrop-filter: blur(14px) saturate(140%);
-      border: 1px solid rgba(255, 255, 255, 0.16);
-      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.28s ease;
+    #clearBtn {
+      background: var(--btn-clear-bg);
+      border-color: var(--btn-clear-border);
+      color: var(--btn-clear-text);
     }
 
-    #choice-staff-pill.awake {
-      opacity: 1;
-      pointer-events: auto;
+    button:focus-visible {
+      outline: 4px solid var(--focus-ring);
+      outline-offset: 3px;
     }
 
-    /* Compact translucent Re-lock Shield pill when Native YT is unlocked */
-    #relock-pill {
-      position: fixed;
-      top: 16px;
-      right: 16px;
-      z-index: 65;
-      display: inline-flex;
-      align-items: center;
-      gap: 0.45rem;
-      padding: 0.55rem 1rem;
-      border-radius: 999px;
-      background: rgba(220, 38, 38, 0.72);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      border: 1px solid rgba(254, 202, 202, 0.5);
-      color: #ffffff;
-      font-size: 0.85rem;
-      font-weight: 800;
-      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
-      transition: transform 0.15s ease, background 0.15s ease;
-    }
-
-    #relock-pill:hover {
-      background: rgba(220, 38, 38, 0.9);
-      transform: scale(1.03);
-    }
-
-    /* =========================================================================
-       5. TRANSLUCENT STAFF SETTINGS DRAWER (SHORTCUT 'S')
-       ========================================================================= */
-    #settings-backdrop {
+    /* Settings Overlay */
+    #settingsOverlay {
       position: fixed;
       inset: 0;
-      z-index: 80;
-      background: rgba(2, 6, 23, 0.55);
-      backdrop-filter: blur(4px);
-      -webkit-backdrop-filter: blur(4px);
-      display: flex;
-      justify-content: flex-end;
+      background: rgba(2, 6, 23, 0.62);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 40;
     }
 
-    #settings-drawer {
-      width: 100%;
-      max-width: 500px;
-      height: 100%;
-      background: rgba(15, 23, 42, 0.84);
-      backdrop-filter: blur(18px) saturate(140%);
-      -webkit-backdrop-filter: blur(18px) saturate(140%);
-      border-left: 1px solid rgba(255, 255, 255, 0.16);
+    #settingsOverlay.open {
       display: flex;
-      flex-direction: column;
-      overflow: hidden;
-      box-shadow: -16px 0 48px rgba(0, 0, 0, 0.55);
     }
 
-    .drawer-header {
-      padding: 1.15rem 1.4rem;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+    #settingsPanel {
+      width: min(92vw, 420px);
+      max-height: 88vh;
+      overflow-y: auto;
+      background: var(--modal-bg);
+      color: var(--modal-text);
+      border: 1.5px solid var(--dock-border);
+      border-radius: 24px;
+      padding: 22px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+    }
+
+    .panel-header {
       display: flex;
       align-items: center;
       justify-content: space-between;
+      margin-bottom: 18px;
     }
 
-    .drawer-header h2 {
-      font-size: 1.25rem;
-      font-weight: 800;
+    .panel-header h2 {
+      margin: 0;
+      font-size: 1.3rem;
+      font-weight: 700;
     }
 
-    .drawer-body {
-      flex: 1;
-      overflow-y: auto;
-      padding: 1.15rem 1.4rem;
+    #closeSettingsBtn {
+      width: 44px;
+      height: 44px;
+      border-radius: 14px;
+      border: none;
+      background: var(--chip-bg);
+      color: var(--modal-text);
+      font-size: 1.4rem;
+      font-weight: 700;
+      cursor: pointer;
       display: flex;
-      flex-direction: column;
-      gap: 1.15rem;
+      align-items: center;
+      justify-content: center;
     }
 
-    .settings-section {
-      background: rgba(11, 15, 25, 0.55);
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      border-radius: var(--radius-md);
-      padding: 0.95rem 1.1rem;
-      display: flex;
-      flex-direction: column;
-      gap: 0.75rem;
+    .setting-group {
+      margin-bottom: 18px;
     }
 
-    .settings-section h3 {
-      font-size: 0.86rem;
-      font-weight: 800;
+    .setting-label {
+      display: block;
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: var(--modal-muted);
+      margin-bottom: 8px;
       text-transform: uppercase;
       letter-spacing: 0.06em;
-      color: #cbd5e1;
     }
 
-    .form-row {
+    .chip-row {
       display: flex;
-      flex-direction: column;
-      gap: 0.3rem;
-    }
-
-    .form-row label {
-      font-size: 0.86rem;
-      font-weight: 600;
-      color: var(--text-muted);
-      display: flex;
-      justify-content: space-between;
-    }
-
-    .form-row input[type="text"] {
-      width: 100%;
-      padding: 0.55rem 0.75rem;
-      border-radius: 8px;
-      border: 1px solid rgba(255, 255, 255, 0.18);
-      background: rgba(11, 15, 25, 0.85);
-      color: #f8fafc;
-      font-size: 0.92rem;
-    }
-
-    .form-row input[type="range"] {
-      width: 100%;
-      accent-color: var(--blue);
-      cursor: pointer;
-    }
-
-    .checkbox-row {
-      display: flex;
-      align-items: center;
-      gap: 0.6rem;
-      font-size: 0.9rem;
-      color: #e2e8f0;
-      cursor: pointer;
-    }
-
-    .checkbox-row input {
-      width: 17px;
-      height: 17px;
-      accent-color: var(--blue);
-      cursor: pointer;
-    }
-
-    .tester-box {
-      background: rgba(2, 6, 23, 0.75);
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      border-radius: 10px;
-      padding: 0.7rem 0.85rem;
-      font-size: 0.85rem;
-      display: flex;
-      flex-direction: column;
-      gap: 0.35rem;
-    }
-
-    .tester-live {
-      color: var(--green);
-      font-weight: 700;
-    }
-
-    .map-btn-row {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 0.6rem;
-    }
-
-    .btn-map {
-      padding: 0.6rem 0.75rem;
-      border-radius: 8px;
-      font-size: 0.85rem;
-      font-weight: 700;
-      color: #ffffff;
-      background: rgba(51, 65, 85, 0.7);
-      border: 2px solid transparent;
-      transition: all 0.15s ease;
-    }
-
-    .btn-map.blue-border { border-color: var(--blue); }
-    .btn-map.yellow-border { border-color: var(--yellow); }
-
-    .btn-map.learning {
-      background: var(--green);
-      color: #020617;
-      animation: pulseLearn 0.9s infinite;
-    }
-
-    @keyframes pulseLearn {
-      0%, 100% { opacity: 1; }
-      50% { opacity: 0.65; }
-    }
-
-    .inline-action-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 0.5rem;
+      gap: 8px;
       flex-wrap: wrap;
     }
 
-    .btn-mini {
-      padding: 0.38rem 0.68rem;
-      border-radius: 7px;
-      font-size: 0.8rem;
-      font-weight: 700;
-      color: #cbd5e1;
-      background: rgba(148, 163, 184, 0.16);
-      border: 1px solid rgba(255, 255, 255, 0.14);
-    }
-
-    .btn-mini:hover {
-      background: rgba(148, 163, 184, 0.28);
-      color: #ffffff;
-    }
-
-    .drawer-footer {
-      padding: 0.95rem 1.4rem;
-      border-top: 1px solid rgba(255, 255, 255, 0.12);
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 0.6rem;
-      background: rgba(11, 15, 25, 0.6);
-    }
-
-    .btn-save {
-      grid-column: 1 / -1;
-      padding: 0.82rem;
-      border-radius: 10px;
+    .chip {
+      flex: 1 1 0;
+      min-height: 48px;
+      padding: 10px 12px;
+      border-radius: 14px;
+      border: 1.5px solid transparent;
+      background: var(--chip-bg);
+      color: var(--modal-text);
       font-size: 0.98rem;
-      font-weight: 800;
-      color: #ffffff;
-      background: var(--blue-deep);
-    }
-
-    .btn-save:hover { background: var(--blue); }
-
-    .btn-danger {
-      padding: 0.62rem;
-      border-radius: 8px;
-      font-size: 0.86rem;
-      font-weight: 700;
-      color: #fecaca;
-      background: rgba(239, 68, 68, 0.18);
-      border: 1px solid rgba(239, 68, 68, 0.4);
-    }
-
-    .btn-danger:hover { background: rgba(239, 68, 68, 0.32); }
-
-    /* Non-intrusive toast (only shown for staff actions) */
-    #toast {
-      position: fixed;
-      top: 18px;
-      left: 50%;
-      transform: translateX(-50%) translateY(-16px);
-      z-index: 120;
-      background: rgba(15, 23, 42, 0.86);
-      backdrop-filter: blur(12px);
-      color: #f8fafc;
-      border: 1px solid rgba(255, 255, 255, 0.2);
-      padding: 0.6rem 1.2rem;
-      border-radius: 999px;
-      font-size: 0.88rem;
       font-weight: 600;
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.2s ease, transform 0.2s ease;
-      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.45);
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease;
     }
 
-    #toast.show {
-      opacity: 1;
-      transform: translateX(-50%) translateY(0);
+    .chip.selected {
+      background: var(--chip-active);
+      color: var(--chip-active-text);
+    }
+
+    .helper-note {
+      margin: 14px 0 0 0;
+      font-size: 0.85rem;
+      line-height: 1.5;
+      color: var(--modal-muted);
+      border-top: 1px solid var(--dock-border);
+      padding-top: 12px;
+    }
+
+    @media (min-width: 600px) {
+      .dock-btn {
+        flex-direction: row;
+        gap: 10px;
+        min-height: 72px;
+        font-size: 1.15rem;
+      }
+      .dock-btn svg {
+        width: 28px;
+        height: 28px;
+      }
     }
   </style>
 </head>
 <body>
+  <canvas id="stage" aria-label="Musical drawing canvas"></canvas>
 
-  <!-- =========================================================================
-       1. START SESSION OVERLAY
-       ========================================================================= -->
-  <section id="startup-screen" aria-label="Start Session">
-    <div class="startup-card">
-      <h1 class="startup-title">Video Switcher</h1>
-      <p class="startup-desc">
-        Click once below to unlock TV audio for the USB arcade buttons and enter fullscreen.
-        During playback, all staff controls stay completely hidden until you move the wireless mouse.
-      </p>
-
-      <button id="btn-start-fullscreen" class="btn-primary-large">
-        Start Session
-      </button>
-
-      <button id="btn-start-windowed" class="btn-secondary">
-        Start Windowed
-      </button>
-
-      <div class="hw-status-pill" aria-live="polite">
-        <span id="startup-hw-dot" class="hw-dot"></span>
-        <span id="startup-hw-text">Waiting for USB Arcade Encoder (press any button to wake)...</span>
-      </div>
-      <div class="hw-note">
-        Switch keys <strong>1</strong> &amp; <strong>2</strong> work for testing. Press <strong>S</strong> for Staff Settings.
-      </div>
-    </div>
-  </section>
-
-  <!-- =========================================================================
-       2. CHOICE MENU (ZERO-CLUTTER TWO-TILE SCREEN)
-       ========================================================================= -->
-  <main id="choice-screen" class="hidden" aria-label="Video Choices">
-    <div class="choice-grid">
-      <!-- Tile 1: Blue — Big Cook, Little Cook -->
-      <div id="card-0" class="choice-card blue" role="button" tabindex="0" aria-label="Big Cook, Little Cook">
-        <div class="choice-art-wrap">
-          <!-- Custom Inline SVG: Friendly Tall Chef & Tiny Chef in White Chef Hats -->
-          <svg class="choice-svg" viewBox="0 0 360 280" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-            <circle cx="180" cy="145" r="122" fill="#1e3a8a" fill-opacity="0.32" />
-            <!-- Tall Chef (Big Cook) -->
-            <g transform="translate(82, 26)">
-              <!-- Chef Hat -->
-              <path d="M32 48 C18 46 14 26 28 20 C32 8 52 4 62 14 C74 6 94 12 96 24 C108 30 104 48 90 48 Z" fill="#ffffff" stroke="#cbd5e1" stroke-width="3"/>
-              <rect x="34" y="46" width="54" height="16" rx="4" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="2.5"/>
-              <!-- Head -->
-              <circle cx="61" cy="86" r="28" fill="#fed7aa" stroke="#7c2d12" stroke-width="3"/>
-              <!-- Eyes & Smile -->
-              <circle cx="51" cy="82" r="3.5" fill="#1e293b"/>
-              <circle cx="71" cy="82" r="3.5" fill="#1e293b"/>
-              <path d="M49 95 Q61 106 73 95" stroke="#7c2d12" stroke-width="3.5" stroke-linecap="round" fill="none"/>
-              <!-- Mustache -->
-              <path d="M47 91 Q54 87 61 91 Q68 87 75 91" stroke="#451a03" stroke-width="4" stroke-linecap="round" fill="none"/>
-              <!-- Chef Coat -->
-              <path d="M24 122 C24 114 38 112 61 112 C84 112 98 114 98 122 L106 210 C106 218 98 222 90 222 L32 222 C24 222 16 218 16 210 Z" fill="#ffffff" stroke="#94a3b8" stroke-width="3"/>
-              <!-- Neckerchief -->
-              <path d="M44 114 L61 132 L78 114 Z" fill="#3b82f6"/>
-              <!-- Coat Buttons -->
-              <circle cx="52" cy="148" r="3.5" fill="#334155"/>
-              <circle cx="70" cy="148" r="3.5" fill="#334155"/>
-              <circle cx="52" cy="170" r="3.5" fill="#334155"/>
-              <circle cx="70" cy="170" r="3.5" fill="#334155"/>
-              <!-- Wooden Spoon -->
-              <line x1="102" y1="158" x2="122" y2="112" stroke="#b45309" stroke-width="6" stroke-linecap="round"/>
-              <ellipse cx="125" cy="104" rx="9" ry="13" transform="rotate(22 125 104)" fill="#d97706" stroke="#92400e" stroke-width="2.5"/>
-            </g>
-            <!-- Tiny Chef (Little Cook) -->
-            <g transform="translate(206, 108)">
-              <!-- Tiny Chef Hat -->
-              <path d="M18 32 C10 30 8 18 16 14 C20 6 32 4 39 10 C47 5 59 9 60 17 C68 21 65 32 56 32 Z" fill="#ffffff" stroke="#cbd5e1" stroke-width="2.5"/>
-              <rect x="20" y="30" width="34" height="11" rx="3" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="2"/>
-              <!-- Head -->
-              <circle cx="37" cy="58" r="19" fill="#fed7aa" stroke="#7c2d12" stroke-width="2.5"/>
-              <!-- Eyes & Big Smile -->
-              <circle cx="30" cy="55" r="2.8" fill="#1e293b"/>
-              <circle cx="44" cy="55" r="2.8" fill="#1e293b"/>
-              <path d="M29 64 Q37 72 45 64" stroke="#7c2d12" stroke-width="3" stroke-linecap="round" fill="none"/>
-              <!-- Tiny Coat -->
-              <path d="M14 82 C14 76 24 75 37 75 C50 75 60 76 60 82 L65 136 C65 141 60 144 54 144 L20 144 C14 144 9 141 9 136 Z" fill="#ffffff" stroke="#94a3b8" stroke-width="2.5"/>
-              <!-- Neckerchief -->
-              <path d="M26 76 L37 89 L48 76 Z" fill="#60a5fa"/>
-              <!-- Buttons -->
-              <circle cx="32" cy="102" r="2.5" fill="#334155"/>
-              <circle cx="42" cy="102" r="2.5" fill="#334155"/>
-              <circle cx="32" cy="116" r="2.5" fill="#334155"/>
-              <circle cx="42" cy="116" r="2.5" fill="#334155"/>
-            </g>
-          </svg>
-        </div>
-        <h2 id="title-0" class="choice-title">Big Cook, Little Cook</h2>
-      </div>
-
-      <!-- Tile 2: Yellow — The Lion Sleeps Tonight -->
-      <div id="card-1" class="choice-card yellow" role="button" tabindex="0" aria-label="The Lion Sleeps Tonight">
-        <div class="choice-art-wrap">
-          <!-- Custom Inline SVG: Friendly Sleeping Lion under Crescent Moon & Stars -->
-          <svg class="choice-svg" viewBox="0 0 360 280" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-            <circle cx="180" cy="145" r="122" fill="#713f12" fill-opacity="0.28" />
-            <!-- Crescent Moon -->
-            <path d="M254 38 C236 42 224 58 226 77 C228 96 245 109 264 107 C248 118 224 114 212 97 C200 80 205 56 222 44 C232 37 244 35 254 38 Z" fill="#fde047" stroke="#eab308" stroke-width="2.5"/>
-            <!-- Twinkling Stars -->
-            <polygon points="95,52 99,61 109,62 101,68 103,78 95,73 87,78 89,68 81,62 91,61" fill="#fef08a"/>
-            <polygon points="154,36 157,43 164,44 158,48 160,55 154,51 148,55 150,48 144,44 151,43" fill="#fde047"/>
-            <circle cx="282" cy="86" r="3.5" fill="#fef08a"/>
-            <circle cx="72" cy="102" r="3" fill="#fef08a"/>
-
-            <!-- Sleeping Lion Body -->
-            <ellipse cx="195" cy="196" rx="84" ry="44" fill="#f59e0b" stroke="#92400e" stroke-width="4"/>
-            <!-- Tail with tuft -->
-            <path d="M276 190 Q304 182 298 158" stroke="#d97706" stroke-width="8" stroke-linecap="round" fill="none"/>
-            <ellipse cx="298" cy="150" rx="10" ry="13" fill="#92400e"/>
-
-            <!-- Fluffy Mane -->
-            <g transform="translate(132, 166)">
-              <circle cx="0" cy="-48" r="24" fill="#b45309"/>
-              <circle cx="34" cy="-36" r="24" fill="#b45309"/>
-              <circle cx="48" cy="0" r="24" fill="#b45309"/>
-              <circle cx="34" cy="36" r="24" fill="#b45309"/>
-              <circle cx="0" cy="48" r="24" fill="#b45309"/>
-              <circle cx="-34" cy="36" r="24" fill="#b45309"/>
-              <circle cx="-48" cy="0" r="24" fill="#b45309"/>
-              <circle cx="-34" cy="-36" r="24" fill="#b45309"/>
-              <!-- Ears -->
-              <circle cx="-28" cy="-32" r="12" fill="#f59e0b" stroke="#92400e" stroke-width="3"/>
-              <circle cx="28" cy="-32" r="12" fill="#f59e0b" stroke="#92400e" stroke-width="3"/>
-              <!-- Lion Face -->
-              <circle cx="0" cy="0" r="42" fill="#fbbf24" stroke="#92400e" stroke-width="3.5"/>
-              <!-- Peaceful Closed Eyes -->
-              <path d="M-24 -4 Q-16 4 -8 -4" stroke="#451a03" stroke-width="4" stroke-linecap="round" fill="none"/>
-              <path d="M8 -4 Q16 4 24 -4" stroke="#451a03" stroke-width="4" stroke-linecap="round" fill="none"/>
-              <!-- Nose & Gentle Smile -->
-              <polygon points="-8,8 8,8 0,18" fill="#78350f"/>
-              <path d="M-12 22 Q0 30 12 22" stroke="#78350f" stroke-width="3.5" stroke-linecap="round" fill="none"/>
-              <!-- Rosy Cheeks -->
-              <circle cx="-24" cy="12" r="6" fill="#f97316" fill-opacity="0.35"/>
-              <circle cx="24" cy="12" r="6" fill="#f97316" fill-opacity="0.35"/>
-            </g>
-
-            <!-- Front Paws resting -->
-            <ellipse cx="96" cy="222" rx="22" ry="13" fill="#fbbf24" stroke="#92400e" stroke-width="3.5"/>
-            <ellipse cx="164" cy="226" rx="22" ry="13" fill="#fbbf24" stroke="#92400e" stroke-width="3.5"/>
-          </svg>
-        </div>
-        <h2 id="title-1" class="choice-title">The Lion Sleeps Tonight</h2>
-      </div>
-    </div>
-  </main>
-
-  <!-- Corner Staff Pill on Choice Screen (Hidden until mouse moves) -->
-  <div id="choice-staff-pill" class="hidden">
-    <button id="btn-choice-fullscreen" class="bar-btn" title="Toggle Fullscreen">Fullscreen</button>
-    <button id="btn-choice-settings" class="bar-btn" title="Staff Settings (S)">Settings (S)</button>
+  <div id="hint" aria-live="polite">
+    <h1>Draw to make music</h1>
+    <p>Draw one line anywhere and listen to the whole orchestra play.</p>
   </div>
 
-  <!-- =========================================================================
-       3. FULLSCREEN VIDEO PLAYER SCREEN
-       ========================================================================= -->
-  <section id="player-screen" class="hidden" aria-label="Video Player">
-    <div id="yt-player-container"></div>
-    <!-- Protective transparent shield -->
-    <div id="player-shield" aria-hidden="true"></div>
-
-    <!-- Re-lock Shield Pill (Only visible when Native YT is unlocked) -->
-    <button id="relock-pill" class="hidden" title="Re-lock protective shield over YouTube">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-        <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
-        <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+  <div id="topTools">
+    <button id="fullscreenBtn" class="top-icon-btn" type="button" aria-pressed="false" aria-label="Enter fullscreen" title="Fullscreen (F)">
+      <svg id="fsIcon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <polyline points="15 3 21 3 21 9"></polyline>
+        <polyline points="9 21 3 21 3 15"></polyline>
+        <line x1="21" y1="3" x2="14" y2="10"></line>
+        <line x1="3" y1="21" x2="10" y2="14"></line>
       </svg>
-      <span>Re-lock Shield</span>
     </button>
 
-    <!-- Friendly YouTube Error Overlay -->
-    <div id="player-error-overlay" class="hidden" role="alert">
-      <div class="error-box">
-        <h2 id="error-title">Video Could Not Play</h2>
-        <p id="error-message">YouTube reported an error while loading this video.</p>
-        <button id="btn-error-return" class="btn-primary-large" style="max-width: 300px; padding: 0.95rem;">
-          Return to Choices
-        </button>
-      </div>
-    </div>
-  </section>
-
-  <!-- =========================================================================
-       4. TRANSLUCENT FLOATING STAFF CONTROL BAR (PLAYBACK ONLY)
-       ========================================================================= -->
-  <div id="staff-bar" class="hidden" role="region" aria-label="Staff Video Controls">
-    <!-- Timeline Row -->
-    <div class="bar-timeline-row">
-      <span id="time-current" class="time-label">0:00</span>
-      <input id="timeline-slider" class="timeline-slider" type="range" min="0" max="100" step="1" value="0" aria-label="Video timeline" />
-      <span id="time-duration" class="time-label">0:00</span>
-    </div>
-
-    <!-- Controls Row -->
-    <div class="bar-controls-row">
-      <!-- Playback & Volume -->
-      <div class="bar-group">
-        <button id="btn-play-pause" class="bar-btn" title="Play / Pause (Space)">
-          <svg id="icon-play" class="hidden" viewBox="0 0 24 24" fill="currentColor"><polygon points="6,4 20,12 6,20"/></svg>
-          <svg id="icon-pause" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
-        </button>
-
-        <button id="btn-skip-back" class="bar-btn" title="Back 30s (Left Arrow)">-30s</button>
-        <button id="btn-skip-fwd" class="bar-btn" title="Forward 30s (Right Arrow)">+30s</button>
-
-        <button id="btn-mute" class="bar-btn" title="Mute / Unmute (M)">
-          <svg id="icon-vol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
-            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
-          </svg>
-          <svg id="icon-muted" class="hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
-            <line x1="23" y1="9" x2="17" y2="15"></line>
-            <line x1="17" y1="9" x2="23" y2="15"></line>
-          </svg>
-        </button>
-        <input id="volume-slider" class="volume-slider" type="range" min="0" max="100" value="100" aria-label="Volume" />
-
-        <button id="btn-captions" class="bar-btn" title="Toggle Captions (Off by default)">CC: Off</button>
-      </div>
-
-      <!-- Quick Switch & Navigation -->
-      <div class="bar-group">
-        <button id="btn-quick-0" class="bar-btn quick-blue" title="Switch to Video 1">Big Cook</button>
-        <button id="btn-quick-1" class="bar-btn quick-yellow" title="Switch to Video 2">Lion</button>
-        <button id="btn-choices" class="bar-btn" title="Choice Menu (Esc)">Choices</button>
-
-        <button id="btn-unlock-yt" class="bar-btn" title="Temporarily unlock native YouTube clicks">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
-            <path d="M7 11V7a5 5 0 0 1 9.9-1"></path>
-          </svg>
-          <span>Unlock YT</span>
-        </button>
-
-        <button id="btn-open-settings" class="bar-btn" title="Staff Settings (S)">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="12" cy="12" r="3"></circle>
-            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
-          </svg>
-        </button>
-
-        <button id="btn-hide-bar" class="bar-btn" title="Hide Controls Immediately (H)">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"></path>
-            <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"></path>
-            <line x1="1" y1="1" x2="23" y2="23"></line>
-          </svg>
-        </button>
-      </div>
-    </div>
+    <button id="settingsBtn" class="top-icon-btn" type="button" aria-label="Helper Settings" title="Helper Settings">
+      <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="3"></circle>
+        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+      </svg>
+    </button>
   </div>
 
-  <!-- =========================================================================
-       5. TRANSLUCENT STAFF SETTINGS DRAWER
-       ========================================================================= -->
-  <div id="settings-backdrop" class="hidden" role="dialog" aria-modal="true" aria-label="Staff Settings">
-    <div id="settings-drawer">
-      <div class="drawer-header">
-        <h2>Staff Settings</h2>
-        <button id="btn-close-settings" class="bar-btn">Close</button>
+  <nav id="dock" aria-label="Main controls">
+    <button id="playBtn" class="dock-btn" type="button" aria-pressed="false" aria-label="Play music">
+      <svg id="playIcon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <polygon points="6,4 20,12 6,20"></polygon>
+      </svg>
+      <span id="playLabel">Play</span>
+    </button>
+
+    <button id="glideBtn" class="dock-btn" type="button" aria-pressed="false" aria-label="Hover Draw mode">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 3v3"></path>
+        <path d="M12 18v3"></path>
+        <path d="M3 12h3"></path>
+        <path d="M18 12h3"></path>
+        <circle cx="12" cy="12" r="4"></circle>
+      </svg>
+      <span>Hover Draw</span>
+    </button>
+
+    <button id="clearBtn" class="dock-btn" type="button" aria-label="Clear drawing">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M3 6h18"></path>
+        <path d="M8 6V4h8v2"></path>
+        <path d="M6 6l1 14h10l1-14"></path>
+      </svg>
+      <span>Clear</span>
+    </button>
+  </nav>
+
+  <div id="settingsOverlay" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+    <div id="settingsPanel">
+      <div class="panel-header">
+        <h2 id="settingsTitle">Helper Settings</h2>
+        <button id="closeSettingsBtn" type="button" aria-label="Close settings">&times;</button>
       </div>
 
-      <div class="drawer-body">
-        <!-- Staff UI Appearance -->
-        <div class="settings-section">
-          <h3>Staff UI Appearance</h3>
-          <div class="form-row">
-            <label for="input-opacity">
-              <span>Control Bar Opacity</span>
-              <strong id="opacity-val">42%</strong>
-            </label>
-            <input id="input-opacity" type="range" min="20" max="85" step="1" value="42" />
-          </div>
-          <div class="form-row">
-            <label for="input-autohide">
-              <span>Auto-Hide Delay</span>
-              <strong id="autohide-val">2.5s</strong>
-            </label>
-            <input id="input-autohide" type="range" min="1.5" max="6.0" step="0.5" value="2.5" />
-          </div>
-        </div>
-
-        <!-- USB Switch Calibration -->
-        <div class="settings-section">
-          <h3>USB Arcade Encoder &amp; Calibration</h3>
-          <div class="tester-box">
-            <div>Device: <strong id="tester-device-name">No USB encoder detected</strong></div>
-            <div>Live Input: <span id="tester-live-btn" class="tester-live">None pressed</span></div>
-          </div>
-          <div class="map-btn-row">
-            <button id="btn-map-0" class="btn-map blue-border">
-              Map Switch 1 (Btn <span id="map-idx-0">0</span>)
-            </button>
-            <button id="btn-map-1" class="btn-map yellow-border">
-              Map Switch 2 (Btn <span id="map-idx-1">1</span>)
-            </button>
-          </div>
-        </div>
-
-        <!-- Switch Behaviour -->
-        <div class="settings-section">
-          <h3>Switch Behaviour</h3>
-          <div class="form-row">
-            <label for="input-cooldown">
-              <span>Switch Cooldown (Anti-Spam)</span>
-              <strong id="cooldown-val">2.5s</strong>
-            </label>
-            <input id="input-cooldown" type="range" min="0" max="10" step="0.5" value="2.5" />
-          </div>
-          <label class="checkbox-row">
-            <input id="input-restart-active" type="checkbox" />
-            <span>Pressing active switch restarts video</span>
-          </label>
-        </div>
-
-        <!-- Video 1 Config -->
-        <div class="settings-section">
-          <h3 style="color: #60a5fa;">Switch 1 (Blue Tile)</h3>
-          <div class="form-row">
-            <label for="input-title-0">Title</label>
-            <input id="input-title-0" type="text" />
-          </div>
-          <div class="form-row">
-            <label for="input-url-0">YouTube URL or 11-char ID</label>
-            <input id="input-url-0" type="text" />
-          </div>
-          <div class="inline-action-row">
-            <label class="checkbox-row">
-              <input id="input-resume-0" type="checkbox" />
-              <span>Resume where left off</span>
-            </label>
-            <button id="btn-reset-pos-0" class="btn-mini" type="button">Reset Saved Position (0:00)</button>
-          </div>
-        </div>
-
-        <!-- Video 2 Config -->
-        <div class="settings-section">
-          <h3 style="color: #facc15;">Switch 2 (Yellow Tile)</h3>
-          <div class="form-row">
-            <label for="input-title-1">Title</label>
-            <input id="input-title-1" type="text" />
-          </div>
-          <div class="form-row">
-            <label for="input-url-1">YouTube URL or 11-char ID</label>
-            <input id="input-url-1" type="text" />
-          </div>
-          <div class="inline-action-row">
-            <label class="checkbox-row">
-              <input id="input-resume-1" type="checkbox" />
-              <span>Resume where left off</span>
-            </label>
-            <button id="btn-reset-pos-1" class="btn-mini" type="button">Reset Saved Position (0:00)</button>
-          </div>
+      <div class="setting-group">
+        <span class="setting-label">Music Mood</span>
+        <div class="chip-row" data-setting="mood">
+          <button type="button" class="chip selected" data-value="sunny">Sunny</button>
+          <button type="button" class="chip" data-value="calm">Calm</button>
+          <button type="button" class="chip" data-value="dreamy">Dreamy</button>
         </div>
       </div>
 
-      <div class="drawer-footer">
-        <button id="btn-save-settings" class="btn-save">Save &amp; Apply</button>
-        <button id="btn-drawer-choices" class="btn-secondary">Choice Menu</button>
-        <button id="btn-drawer-fullscreen" class="btn-secondary">Toggle Fullscreen</button>
-        <button id="btn-reset-defaults" class="btn-danger" style="grid-column: 1 / -1;">Reset Defaults</button>
+      <div class="setting-group">
+        <span class="setting-label">Speed</span>
+        <div class="chip-row" data-setting="speed">
+          <button type="button" class="chip" data-value="slow">Slow</button>
+          <button type="button" class="chip selected" data-value="normal">Normal</button>
+          <button type="button" class="chip" data-value="fast">Fast</button>
+        </div>
       </div>
+
+      <div class="setting-group">
+        <span class="setting-label">Screen Look</span>
+        <div class="chip-row" data-setting="theme">
+          <button type="button" class="chip selected" data-value="dark">Dark Glow</button>
+          <button type="button" class="chip" data-value="light">Light</button>
+        </div>
+      </div>
+
+      <div class="setting-group">
+        <span class="setting-label">Start Music After Drawing</span>
+        <div class="chip-row" data-setting="autoPlay">
+          <button type="button" class="chip selected" data-value="on">On</button>
+          <button type="button" class="chip" data-value="off">Off</button>
+        </div>
+      </div>
+
+      <div class="setting-group">
+        <span class="setting-label">Auto Fullscreen on First Touch</span>
+        <div class="chip-row" data-setting="autoFullscreen">
+          <button type="button" class="chip selected" data-value="on">On</button>
+          <button type="button" class="chip" data-value="off">Off</button>
+        </div>
+      </div>
+
+      <p class="helper-note">
+        <strong>Keyboard / Switch shortcuts:</strong> Space or Enter = Play/Pause &bull; G = Hover Draw (for eye-gaze, VOCAs, or TV remotes) &bull; F = Fullscreen &bull; C = Clear &bull; M = Change Mood.
+      </p>
     </div>
   </div>
-
-  <!-- Toast Notification -->
-  <div id="toast" role="status" aria-live="polite"></div>
 
   <script>
-    (function () {
+    (() => {
       'use strict';
 
-      /* =======================================================================
-         CONFIGURATION & PERSISTENT STATE
-         ======================================================================= */
-      const STORAGE_KEY = 'yt_assistive_switcher_v2';
-      const TIME_STORAGE_KEY = 'yt_assistive_switcher_times_v2';
+      // ============================================================
+      // 1. CONFIGURATION & HARMONIC PROGRESSIONS
+      // ============================================================
+      const TOTAL_STEPS = 32; // 4 bars x 8 eighth-notes
+      const STEPS_PER_BAR = 8;
 
-      const DEFAULT_CONFIG = {
-        cooldownSec: 2.5,
-        restartActiveSwitch: false,
-        uiOpacity: 42,       // 20 - 85 (%)
-        autoHideSec: 2.5,    // 1.5 - 6.0 (seconds)
-        choices: [
-          {
-            title: 'Big Cook, Little Cook',
-            videoId: 'ayEzSWeJhok',
-            gamepadBtn: 0,
-            resume: true
-          },
-          {
-            title: 'The Lion Sleeps Tonight',
-            videoId: 'QvsQ9hYKq7c',
-            gamepadBtn: 1,
-            resume: false
-          }
-        ]
+      const SPEED_DURATIONS = {
+        slow: 24,
+        normal: 16,
+        fast: 10
       };
 
-      let config = loadConfig();
-      let savedTimestamps = loadTimestamps();
-
-      let sessionStarted = false;
-      let currentView = 'startup'; // 'startup' | 'choices' | 'player'
-      let activeChoiceIndex = null;
-      let lastTriggerTime = 0;
-      let settingsOpen = false;
-      let learningSwitchIndex = null;
-      let nativeYtUnlocked = false;
-      let captionsEnabled = false;
-
-      // Staff UI Wake / Auto-Hide State
-      let staffUiAwake = false;
-      let staffHideTimer = null;
-      let isHoveringStaffUi = false;
-      let isDraggingSlider = false;
-
-      // Mouse anti-jitter tracking (>14px cumulative within 400ms)
-      let lastMouseX = null;
-      let lastMouseY = null;
-      let mouseDistAccum = 0;
-      let mouseWindowStart = 0;
-
-      // YouTube Player State
-      let ytApiReady = false;
-      let ytPlayer = null;
-      let ytPlayerReady = false;
-      let pendingPlayIndex = null;
-      let progressInterval = null;
-      let lastSaveEpoch = 0;
-
-      // Gamepad edge-trigger state
-      const prevGamepadButtons = {};
-
-      /* =======================================================================
-         DOM REFERENCES
-         ======================================================================= */
-      const startupScreen = document.getElementById('startup-screen');
-      const choiceScreen = document.getElementById('choice-screen');
-      const choiceStaffPill = document.getElementById('choice-staff-pill');
-      const playerScreen = document.getElementById('player-screen');
-      const playerShield = document.getElementById('player-shield');
-      const relockPill = document.getElementById('relock-pill');
-      const playerErrorOverlay = document.getElementById('player-error-overlay');
-      const errorTitleEl = document.getElementById('error-title');
-      const errorMsgEl = document.getElementById('error-message');
-      const staffBar = document.getElementById('staff-bar');
-      const settingsBackdrop = document.getElementById('settings-backdrop');
-      const toastEl = document.getElementById('toast');
-
-      const timelineSlider = document.getElementById('timeline-slider');
-      const timeCurrentEl = document.getElementById('time-current');
-      const timeDurationEl = document.getElementById('time-duration');
-      const volumeSlider = document.getElementById('volume-slider');
-      const iconPlay = document.getElementById('icon-play');
-      const iconPause = document.getElementById('icon-pause');
-      const iconVol = document.getElementById('icon-vol');
-      const iconMuted = document.getElementById('icon-muted');
-      const btnCaptions = document.getElementById('btn-captions');
-
-      const startupHwDot = document.getElementById('startup-hw-dot');
-      const startupHwText = document.getElementById('startup-hw-text');
-      const testerDeviceName = document.getElementById('tester-device-name');
-      const testerLiveBtn = document.getElementById('tester-live-btn');
-
-      /* =======================================================================
-         STORAGE HELPERS & UTILITIES
-         ======================================================================= */
-      function loadConfig() {
-        try {
-          const raw = localStorage.getItem(STORAGE_KEY);
-          if (!raw) return structuredClone(DEFAULT_CONFIG);
-          const p = JSON.parse(raw);
-          return {
-            cooldownSec: typeof p.cooldownSec === 'number' ? p.cooldownSec : DEFAULT_CONFIG.cooldownSec,
-            restartActiveSwitch: Boolean(p.restartActiveSwitch),
-            uiOpacity: typeof p.uiOpacity === 'number' ? p.uiOpacity : DEFAULT_CONFIG.uiOpacity,
-            autoHideSec: typeof p.autoHideSec === 'number' ? p.autoHideSec : DEFAULT_CONFIG.autoHideSec,
-            choices: [0, 1].map((i) => ({
-              title: p.choices?.[i]?.title || DEFAULT_CONFIG.choices[i].title,
-              videoId: p.choices?.[i]?.videoId || DEFAULT_CONFIG.choices[i].videoId,
-              gamepadBtn: typeof p.choices?.[i]?.gamepadBtn === 'number'
-                ? p.choices[i].gamepadBtn
-                : DEFAULT_CONFIG.choices[i].gamepadBtn,
-              resume: typeof p.choices?.[i]?.resume === 'boolean'
-                ? p.choices[i].resume
-                : DEFAULT_CONFIG.choices[i].resume
-            }))
-          };
-        } catch (err) {
-          return structuredClone(DEFAULT_CONFIG);
+      // MIDI note numbers for lush 4-bar progressions
+      // All in C major / A minor / D dorian parent pitch set for pure, clash-free harmony
+      const MOODS = {
+        sunny: {
+          scale: [48, 50, 52, 55, 57, 60, 62, 64, 67, 69, 72, 74, 76, 79, 81, 84],
+          bars: [
+            { root: 36, pass: 43, pad: [48, 52, 55, 59, 62], tones: [0, 4, 7, 11, 2] }, // Cmaj9
+            { root: 43, pass: 38, pad: [47, 50, 55, 57, 62], tones: [7, 11, 2, 9] },    // Gadd9
+            { root: 45, pass: 40, pad: [48, 52, 55, 57, 59], tones: [9, 0, 4, 7, 11] }, // Am9
+            { root: 41, pass: 45, pad: [48, 52, 53, 57, 60], tones: [5, 9, 0, 4, 7] }   // Fmaj9
+          ]
+        },
+        calm: {
+          scale: [50, 52, 53, 57, 60, 62, 64, 65, 69, 72, 74, 76, 77, 81, 84],
+          bars: [
+            { root: 38, pass: 45, pad: [50, 53, 57, 60, 64], tones: [2, 5, 9, 0, 4] }, // Dm9
+            { root: 43, pass: 38, pad: [47, 50, 52, 55, 59], tones: [7, 11, 2, 4] },   // G6
+            { root: 36, pass: 43, pad: [48, 52, 55, 59, 62], tones: [0, 4, 7, 11, 2] },// Cmaj9
+            { root: 45, pass: 40, pad: [48, 52, 57, 59, 64], tones: [9, 0, 4, 7, 11] } // Am9
+          ]
+        },
+        dreamy: {
+          scale: [45, 48, 50, 52, 55, 57, 60, 62, 64, 67, 69, 72, 74, 76, 79, 81],
+          bars: [
+            { root: 45, pass: 40, pad: [48, 52, 55, 59, 64], tones: [9, 0, 4, 7, 11] }, // Am9
+            { root: 41, pass: 48, pad: [48, 52, 57, 60, 64], tones: [5, 9, 0, 4, 7] },  // Fmaj9
+            { root: 36, pass: 43, pad: [48, 52, 55, 59, 62], tones: [0, 4, 7, 11, 2] }, // Cmaj9
+            { root: 43, pass: 38, pad: [47, 50, 55, 57, 62], tones: [7, 11, 2, 9] }     // Gadd9
+          ]
         }
-      }
-
-      function saveConfig() {
-        try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(config));
-        } catch (err) {}
-      }
-
-      function loadTimestamps() {
-        try {
-          const raw = localStorage.getItem(TIME_STORAGE_KEY);
-          if (!raw) return [0, 0];
-          const arr = JSON.parse(raw);
-          return [Number(arr[0]) || 0, Number(arr[1]) || 0];
-        } catch (err) {
-          return [0, 0];
-        }
-      }
-
-      function persistTimestamps() {
-        try {
-          localStorage.setItem(TIME_STORAGE_KEY, JSON.stringify(savedTimestamps));
-        } catch (err) {}
-      }
-
-      function applyAppearanceTokens() {
-        const alpha = Math.max(0.2, Math.min(0.85, config.uiOpacity / 100));
-        document.documentElement.style.setProperty('--ui-alpha', alpha.toFixed(2));
-      }
-
-      function extractYouTubeId(input) {
-        if (!input) return '';
-        const trimmed = input.trim();
-        if (/^[a-zA-Z0-9_-]{11}$/.test(trimmed)) return trimmed;
-        const patterns = [
-          /[?&]v=([a-zA-Z0-9_-]{11})/,
-          /youtu\.be\/([a-zA-Z0-9_-]{11})/,
-          /youtube\.com\/shorts\/([a-zA-Z0-9_-]{11})/,
-          /youtube\.com\/embed\/([a-zA-Z0-9_-]{11})/
-        ];
-        for (const rx of patterns) {
-          const m = trimmed.match(rx);
-          if (m && m[1]) return m[1];
-        }
-        return trimmed;
-      }
-
-      function formatTime(sec) {
-        const total = Math.max(0, Math.floor(Number(sec) || 0));
-        const h = Math.floor(total / 3600);
-        const m = Math.floor((total % 3600) / 60);
-        const s = (total % 60).toString().padStart(2, '0');
-        return h > 0 ? `${h}:${m.toString().padStart(2, '0')}:${s}` : `${m}:${s}`;
-      }
-
-      function showToast(msg) {
-        toastEl.textContent = msg;
-        toastEl.classList.add('show');
-        clearTimeout(showToast._t);
-        showToast._t = setTimeout(() => toastEl.classList.remove('show'), 2400);
-      }
-
-      /* =======================================================================
-         STAFF UI WAKE / SLEEP ENGINE (ZERO-DISTRACTION BY DEFAULT)
-         ======================================================================= */
-      function wakeStaffUi() {
-        if (!sessionStarted) return;
-        staffUiAwake = true;
-        document.body.classList.remove('hide-cursor');
-
-        if (currentView === 'player') {
-          staffBar.classList.remove('hidden');
-          staffBar.classList.add('awake');
-        } else if (currentView === 'choices') {
-          choiceStaffPill.classList.remove('hidden');
-          choiceStaffPill.classList.add('awake');
-        }
-
-        scheduleStaffUiHide();
-      }
-
-      function hideStaffUiImmediately() {
-        clearTimeout(staffHideTimer);
-        staffUiAwake = false;
-        staffBar.classList.remove('awake');
-        choiceStaffPill.classList.remove('awake');
-
-        if (currentView === 'player' && !settingsOpen && !nativeYtUnlocked) {
-          document.body.classList.add('hide-cursor');
-        }
-      }
-
-      function scheduleStaffUiHide() {
-        clearTimeout(staffHideTimer);
-        if (settingsOpen || isHoveringStaffUi || isDraggingSlider) return;
-
-        staffHideTimer = setTimeout(() => {
-          if (settingsOpen || isHoveringStaffUi || isDraggingSlider) return;
-          hideStaffUiImmediately();
-        }, config.autoHideSec * 1000);
-      }
-
-      // Anti-jitter wireless mouse wake (>14px cumulative movement within 400ms)
-      window.addEventListener('mousemove', (e) => {
-        if (!sessionStarted || settingsOpen) return;
-
-        if (lastMouseX === null || lastMouseY === null) {
-          lastMouseX = e.clientX;
-          lastMouseY = e.clientY;
-          mouseWindowStart = performance.now();
-          return;
-        }
-
-        const now = performance.now();
-        if (now - mouseWindowStart > 400) {
-          mouseDistAccum = 0;
-          mouseWindowStart = now;
-        }
-
-        const dx = e.clientX - lastMouseX;
-        const dy = e.clientY - lastMouseY;
-        lastMouseX = e.clientX;
-        lastMouseY = e.clientY;
-        mouseDistAccum += Math.hypot(dx, dy);
-
-        if (staffUiAwake) {
-          scheduleStaffUiHide();
-        } else if (mouseDistAccum > 14) {
-          mouseDistAccum = 0;
-          wakeStaffUi();
-        }
-      }, { passive: true });
-
-      // Explicit mouse click on shield or background wakes staff UI
-      playerShield.addEventListener('mousedown', () => {
-        if (sessionStarted && !settingsOpen) wakeStaffUi();
-      });
-
-      // Keep bar awake while hovering or dragging sliders
-      [staffBar, choiceStaffPill].forEach((el) => {
-        el.addEventListener('mouseenter', () => {
-          isHoveringStaffUi = true;
-          clearTimeout(staffHideTimer);
-        });
-        el.addEventListener('mouseleave', () => {
-          isHoveringStaffUi = false;
-          if (staffUiAwake) scheduleStaffUiHide();
-        });
-      });
-
-      /* =======================================================================
-         YOUTUBE IFRAME PLAYER API & CAPTIONS-OFF ENFORCEMENT
-         ======================================================================= */
-      function loadYouTubeAPI() {
-        const tag = document.createElement('script');
-        tag.src = 'https://www.youtube.com/iframe_api';
-        document.head.appendChild(tag);
-      }
-
-      window.onYouTubeIframeAPIReady = function () {
-        ytApiReady = true;
-        createYTPlayer();
       };
 
-      function forceCaptionsOff() {
-        if (!ytPlayer || !ytPlayerReady) return;
-        try { ytPlayer.unloadModule('captions'); } catch (e) {}
-        try { ytPlayer.unloadModule('cc'); } catch (e) {}
-        captionsEnabled = false;
-        btnCaptions.textContent = 'CC: Off';
-        btnCaptions.classList.remove('active-state');
+      const settings = {
+        mood: 'sunny',
+        speed: 'normal',
+        theme: 'dark',
+        autoPlay: true,
+        autoFullscreen: true
+      };
+
+      // ============================================================
+      // 2. APPLICATION STATE
+      // ============================================================
+      const canvas = document.getElementById('stage');
+      const ctx = canvas.getContext('2d');
+      const hintEl = document.getElementById('hint');
+      const playBtn = document.getElementById('playBtn');
+      const playLabel = document.getElementById('playLabel');
+      const playIcon = document.getElementById('playIcon');
+      const glideBtn = document.getElementById('glideBtn');
+      const clearBtn = document.getElementById('clearBtn');
+      const fullscreenBtn = document.getElementById('fullscreenBtn');
+      const fsIcon = document.getElementById('fsIcon');
+      const settingsBtn = document.getElementById('settingsBtn');
+      const settingsOverlay = document.getElementById('settingsOverlay');
+      const closeSettingsBtn = document.getElementById('closeSettingsBtn');
+
+      let width = window.innerWidth;
+      let height = window.innerHeight;
+      let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+      const strokes = [];           // Completed strokes (normalized x,y 0..1)
+      const activePointers = new Map(); // pointerId -> stroke in progress
+      const sparkles = [];          // Floating light motes
+      const ripples = [];           // Expanding note/tap rings
+
+      let isPlaying = false;
+      let glideMode = false;
+      let glideStroke = null;
+      let glideIdleTimer = null;
+      let hoverPos = { x: -100, y: -100, visible: false };
+      let autoFullscreenAttempted = false;
+
+      let playheadNorm = 0;         // 0..1 across canvas
+      let lastFrameTime = performance.now();
+      let lastStepIndex = -1;
+      let lastPlayedMidis = new Set();
+      let celloEnergy = 0;          // Drives visual cello wave along bottom
+      let celloFreqVisual = 110;
+      let audioLastLiveTime = 0;
+      let liveCelloActiveUntil = 0;
+
+      // ============================================================
+      // 2B. FULLSCREEN ENGINE (AUTO ON FIRST GESTURE + TOGGLE)
+      // ============================================================
+      const docEl = document.documentElement;
+      const fsSupported = !!(
+        docEl.requestFullscreen ||
+        docEl.webkitRequestFullscreen ||
+        docEl.msRequestFullscreen
+      );
+
+      if (!fsSupported) {
+        fullscreenBtn.classList.add('hidden');
       }
 
-      function toggleCaptions() {
-        if (!ytPlayer || !ytPlayerReady) return;
-        if (captionsEnabled) {
-          forceCaptionsOff();
-        } else {
-          try { ytPlayer.loadModule('captions'); } catch (e) {}
-          try { ytPlayer.loadModule('cc'); } catch (e) {}
-          captionsEnabled = true;
-          btnCaptions.textContent = 'CC: On';
-          btnCaptions.classList.add('active-state');
-        }
+      function getFullscreenElement() {
+        return (
+          document.fullscreenElement ||
+          document.webkitFullscreenElement ||
+          document.msFullscreenElement ||
+          null
+        );
       }
 
-      function createYTPlayer() {
-        if (!ytApiReady || ytPlayer) return;
-
-        const playerVars = {
-          autoplay: 1,
-          controls: 0,
-          rel: 0,
-          modestbranding: 1,
-          iv_load_policy: 3,
-          cc_load_policy: 0,
-          disablekb: 1,
-          fs: 0,
-          playsinline: 1
-        };
-
-        if (window.location.protocol.startsWith('http')) {
-          playerVars.origin = window.location.origin;
-        }
-
-        ytPlayer = new YT.Player('yt-player-container', {
-          width: '100%',
-          height: '100%',
-          videoId: config.choices[0].videoId,
-          playerVars: playerVars,
-          events: {
-            onReady: function (event) {
-              ytPlayerReady = true;
-              try {
-                const iframe = event.target.getIframe();
-                if (iframe) {
-                  iframe.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
-                }
-              } catch (e) {}
-
-              if (pendingPlayIndex !== null) {
-                const idx = pendingPlayIndex;
-                pendingPlayIndex = null;
-                startPlayback(idx);
-              } else {
-                event.target.stopVideo();
-              }
-            },
-            onStateChange: function (event) {
-              if (event.data === YT.PlayerState.PLAYING) {
-                iconPlay.classList.add('hidden');
-                iconPause.classList.remove('hidden');
-                if (!captionsEnabled) {
-                  forceCaptionsOff();
-                }
-              } else if (event.data === YT.PlayerState.PAUSED) {
-                iconPlay.classList.remove('hidden');
-                iconPause.classList.add('hidden');
-              } else if (event.data === YT.PlayerState.ENDED) {
-                if (activeChoiceIndex !== null) {
-                  savedTimestamps[activeChoiceIndex] = 0;
-                  persistTimestamps();
-                }
-                showChoiceScreen(false);
-              }
-            },
-            onError: function (event) {
-              handleYouTubeError(event.data);
+      function enterFullscreen() {
+        if (!fsSupported || getFullscreenElement()) return;
+        try {
+          const req =
+            docEl.requestFullscreen ||
+            docEl.webkitRequestFullscreen ||
+            docEl.msRequestFullscreen;
+          if (req) {
+            const p = req.call(docEl, { navigationUI: 'hide' });
+            if (p && typeof p.catch === 'function') {
+              p.catch(() => {
+                // Fallback without options object for older browsers
+                try {
+                  const p2 = req.call(docEl);
+                  if (p2 && typeof p2.catch === 'function') p2.catch(() => {});
+                } catch (_) {}
+              });
             }
           }
-        });
+        } catch (_) {}
       }
 
-      function handleYouTubeError(code) {
-        let title = `YouTube Error (${code})`;
-        let msg = 'This video could not be played right now.';
-
-        if (code === 153) {
-          title = 'YouTube Error 153 — HTTPS Referrer Required';
-          msg = 'YouTube blocks embedded playback from local file:// URLs. Host this index.html on GitHub Pages (https://) to resolve this automatically.';
-        } else if (code === 101 || code === 150) {
-          title = 'Embedding Disabled by Uploader';
-          msg = 'The owner of this video has disabled external website embedding. Press S to paste a different YouTube link.';
-        } else if (code === 100) {
-          title = 'Video Not Found';
-          msg = 'This YouTube video ID could not be found or is private. Press S to update it.';
-        }
-
-        errorTitleEl.textContent = title;
-        errorMsgEl.textContent = msg;
-        playerErrorOverlay.classList.remove('hidden');
-        document.body.classList.remove('hide-cursor');
-      }
-
-      /* =======================================================================
-         PROGRESS POLLING & AUTO-SAVE TIMESTAMP
-         ======================================================================= */
-      function startProgressPolling() {
-        clearInterval(progressInterval);
-        progressInterval = setInterval(() => {
-          if (currentView !== 'player' || !ytPlayer || !ytPlayerReady) return;
-          if (typeof ytPlayer.getCurrentTime !== 'function') return;
-
-          const cur = ytPlayer.getCurrentTime() || 0;
-          const dur = ytPlayer.getDuration() || 0;
-
-          if (!isDraggingSlider && dur > 0) {
-            timelineSlider.max = Math.floor(dur);
-            timelineSlider.value = Math.floor(cur);
-            timeCurrentEl.textContent = formatTime(cur);
-            timeDurationEl.textContent = formatTime(dur);
+      function exitFullscreen() {
+        if (!getFullscreenElement()) return;
+        try {
+          const exit =
+            document.exitFullscreen ||
+            document.webkitExitFullscreen ||
+            document.msExitFullscreen;
+          if (exit) {
+            const p = exit.call(document);
+            if (p && typeof p.catch === 'function') p.catch(() => {});
           }
-
-          // Auto-save timestamp every 4 seconds if resume is enabled for active video
-          const now = Date.now();
-          if (activeChoiceIndex !== null && config.choices[activeChoiceIndex].resume && cur > 2 && now - lastSaveEpoch > 4000) {
-            savedTimestamps[activeChoiceIndex] = Math.floor(cur);
-            persistTimestamps();
-            lastSaveEpoch = now;
-          }
-        }, 500);
-      }
-
-      function saveOutgoingTimestamp() {
-        if (activeChoiceIndex === null || !ytPlayer || !ytPlayerReady) return;
-        const choice = config.choices[activeChoiceIndex];
-        if (choice.resume && typeof ytPlayer.getCurrentTime === 'function') {
-          const t = ytPlayer.getCurrentTime();
-          if (t && !isNaN(t) && t > 2) {
-            savedTimestamps[activeChoiceIndex] = Math.floor(t);
-            persistTimestamps();
-          }
-        }
-      }
-
-      /* =======================================================================
-         VIEW NAVIGATION & PLAYBACK CONTROL
-         ======================================================================= */
-      function renderChoiceTitles() {
-        document.getElementById('title-0').textContent = config.choices[0].title;
-        document.getElementById('title-1').textContent = config.choices[1].title;
-        document.getElementById('card-0').setAttribute('aria-label', config.choices[0].title);
-        document.getElementById('card-1').setAttribute('aria-label', config.choices[1].title);
-      }
-
-      function setNativeYtUnlocked(unlocked) {
-        nativeYtUnlocked = unlocked;
-        playerScreen.classList.toggle('native-unlocked', unlocked);
-        relockPill.classList.toggle('hidden', !unlocked);
-        if (unlocked) {
-          document.body.classList.remove('hide-cursor');
-          showToast('Native YouTube unlocked — click Re-lock Shield when done');
-        } else {
-          showToast('Protective shield re-locked');
-          scheduleStaffUiHide();
-        }
-      }
-
-      function startSession(goFullscreen) {
-        sessionStarted = true;
-        startupScreen.classList.add('hidden');
-        showChoiceScreen(false);
-        startProgressPolling();
-
-        if (goFullscreen) {
-          requestFullscreenSafe();
-        }
-      }
-
-      function requestFullscreenSafe() {
-        const el = document.documentElement;
-        if (!document.fullscreenElement && el.requestFullscreen) {
-          el.requestFullscreen().catch(() => {});
-        }
+        } catch (_) {}
       }
 
       function toggleFullscreen() {
-        if (!document.fullscreenElement) {
-          requestFullscreenSafe();
-        } else if (document.exitFullscreen) {
-          document.exitFullscreen().catch(() => {});
-        }
-      }
-
-      function showChoiceScreen(saveTime = true) {
-        if (saveTime) saveOutgoingTimestamp();
-        if (nativeYtUnlocked) setNativeYtUnlocked(false);
-        if (ytPlayer && ytPlayerReady && typeof ytPlayer.pauseVideo === 'function') {
-          try { ytPlayer.pauseVideo(); } catch (e) {}
-        }
-
-        activeChoiceIndex = null;
-        currentView = 'choices';
-        playerErrorOverlay.classList.add('hidden');
-        playerScreen.classList.add('hidden');
-        staffBar.classList.add('hidden');
-        staffBar.classList.remove('awake');
-        choiceScreen.classList.remove('hidden');
-        choiceStaffPill.classList.remove('hidden');
-        document.body.classList.remove('hide-cursor');
-
-        // Keep corner staff pill hidden until mouse moves
-        choiceStaffPill.classList.remove('awake');
-        staffUiAwake = false;
-      }
-
-      function startPlayback(choiceIndex, forceRestart = false) {
-        const choice = config.choices[choiceIndex];
-        activeChoiceIndex = choiceIndex;
-        currentView = 'player';
-        captionsEnabled = false;
-
-        if (nativeYtUnlocked) setNativeYtUnlocked(false);
-
-        choiceScreen.classList.add('hidden');
-        choiceStaffPill.classList.add('hidden');
-        choiceStaffPill.classList.remove('awake');
-        playerErrorOverlay.classList.add('hidden');
-        playerScreen.classList.remove('hidden');
-        staffBar.classList.remove('hidden');
-
-        // Pure unobstructed video by default: never wake Staff UI on switch launch
-        hideStaffUiImmediately();
-
-        if (!ytPlayerReady || !ytPlayer) {
-          pendingPlayIndex = choiceIndex;
-          return;
-        }
-
-        const startSeconds = (!forceRestart && choice.resume) ? (savedTimestamps[choiceIndex] || 0) : 0;
-
-        try {
-          ytPlayer.loadVideoById({
-            videoId: choice.videoId,
-            startSeconds: startSeconds
-          });
-          ytPlayer.playVideo();
-          setTimeout(forceCaptionsOff, 450);
-        } catch (err) {
-          handleYouTubeError('load');
-        }
-      }
-
-      function triggerSwitch(choiceIndex) {
-        if (!sessionStarted || settingsOpen) return;
-
-        // Enforce anti-spam cooldown
-        const now = performance.now();
-        if (now - lastTriggerTime < config.cooldownSec * 1000) return;
-        lastTriggerTime = now;
-
-        // Pressing already-playing switch
-        if (currentView === 'player' && activeChoiceIndex === choiceIndex) {
-          if (config.restartActiveSwitch) {
-            savedTimestamps[choiceIndex] = 0;
-            persistTimestamps();
-            startPlayback(choiceIndex, true);
-          }
-          return;
-        }
-
-        // Switching from the other video
-        if (currentView === 'player' && activeChoiceIndex !== choiceIndex) {
-          saveOutgoingTimestamp();
-          startPlayback(choiceIndex, false);
-          return;
-        }
-
-        // Launching from Choice Menu
-        if (currentView === 'choices') {
-          const cardEl = document.getElementById(`card-${choiceIndex}`);
-          cardEl.classList.add('activated');
-          setTimeout(() => {
-            cardEl.classList.remove('activated');
-            startPlayback(choiceIndex, false);
-          }, 220);
-        }
-      }
-
-      /* =======================================================================
-         HARDWARE INPUT ENGINE (ZERO DELAY USB ENCODER + KEYBOARD)
-         ======================================================================= */
-      function updateHardwareStatusUI(gamepads) {
-        let found = null;
-        for (let i = 0; i < gamepads.length; i++) {
-          if (gamepads[i]) {
-            found = gamepads[i];
-            break;
-          }
-        }
-
-        if (found) {
-          const name = found.id || 'USB Arcade Encoder';
-          startupHwDot.classList.add('connected');
-          startupHwText.textContent = `USB Encoder Connected: ${name}`;
-          testerDeviceName.textContent = name;
+        autoFullscreenAttempted = true;
+        if (getFullscreenElement()) {
+          exitFullscreen();
         } else {
-          startupHwDot.classList.remove('connected');
-          startupHwText.textContent = 'Waiting for USB Arcade Encoder (press any button to wake)...';
-          testerDeviceName.textContent = 'No USB encoder detected';
+          enterFullscreen();
         }
       }
 
-      window.addEventListener('gamepadconnected', () => {
-        updateHardwareStatusUI(navigator.getGamepads ? navigator.getGamepads() : []);
-      });
-      window.addEventListener('gamepaddisconnected', () => {
-        updateHardwareStatusUI(navigator.getGamepads ? navigator.getGamepads() : []);
-      });
+      function maybeAutoFullscreen() {
+        if (autoFullscreenAttempted || !settings.autoFullscreen || !fsSupported) return;
+        autoFullscreenAttempted = true;
+        enterFullscreen();
+      }
 
-      function pollGamepads() {
-        const gamepads = navigator.getGamepads ? navigator.getGamepads() : [];
-        const pressedNow = [];
+      function updateFullscreenUI() {
+        const isFs = !!getFullscreenElement();
+        fullscreenBtn.setAttribute('aria-pressed', String(isFs));
+        fullscreenBtn.setAttribute('aria-label', isFs ? 'Exit fullscreen' : 'Enter fullscreen');
+        fullscreenBtn.title = isFs ? 'Exit Fullscreen (F)' : 'Fullscreen (F)';
+        fsIcon.innerHTML = isFs
+          ? '<polyline points="4 14 10 14 10 20"></polyline><polyline points="20 10 14 10 14 4"></polyline><line x1="14" y1="10" x2="21" y2="3"></line><line x1="3" y1="21" x2="10" y2="14"></line>'
+          : '<polyline points="15 3 21 3 21 9"></polyline><polyline points="9 21 3 21 3 15"></polyline><line x1="21" y1="3" x2="14" y2="10"></line><line x1="3" y1="21" x2="10" y2="14"></line>';
+        setTimeout(resize, 60);
+      }
 
-        for (let g = 0; g < gamepads.length; g++) {
-          const pad = gamepads[g];
-          if (!pad) continue;
+      document.addEventListener('fullscreenchange', updateFullscreenUI);
+      document.addEventListener('webkitfullscreenchange', updateFullscreenUI);
+      fullscreenBtn.addEventListener('click', toggleFullscreen);
 
-          if (!prevGamepadButtons[g]) {
-            prevGamepadButtons[g] = new Array(pad.buttons.length).fill(false);
+      // ============================================================
+      // 3. PURE WEB AUDIO ORCHESTRAL ENGINE
+      // ============================================================
+      let audioCtx = null;
+      let masterGain = null;
+      let compressor = null;
+      let reverbNode = null;
+      let reverbSend = null;
+      let delayLeft = null;
+      let delayRight = null;
+      let delayFeedbackL = null;
+      let delayFeedbackR = null;
+      let delaySend = null;
+      let delayWet = null;
+
+      // Persistent bowed cello voice (for smooth portamento glides!)
+      let celloOsc1 = null;
+      let celloOsc2 = null;
+      let celloSub = null;
+      let celloFilter = null;
+      let celloGain = null;
+
+      function midiToFreq(midi) {
+        return 440 * Math.pow(2, (midi - 69) / 12);
+      }
+
+      function createImpulseResponse(context, durationSec, decay) {
+        const rate = context.sampleRate;
+        const length = Math.floor(rate * durationSec);
+        const impulse = context.createBuffer(2, length, rate);
+        for (let ch = 0; ch < 2; ch++) {
+          const data = impulse.getChannelData(ch);
+          let lp = 0;
+          for (let i = 0; i < length; i++) {
+            const t = i / length;
+            // Warm hall: soft early fade-in + exponential filtered tail
+            const env = Math.pow(1 - t, decay) * Math.min(1, i / (rate * 0.025));
+            const white = Math.random() * 2 - 1;
+            lp = lp * 0.72 + white * 0.28; // gentle low-pass warmth
+            data[i] = lp * env * 0.55;
           }
+        }
+        return impulse;
+      }
 
-          for (let b = 0; b < pad.buttons.length; b++) {
-            const btn = pad.buttons[b];
-            const isPressed = Boolean(btn.pressed || btn.value > 0.5);
-            const wasPressed = Boolean(prevGamepadButtons[g][b]);
+      function initAudio() {
+        if (!audioCtx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          audioCtx = new AudioContextClass();
 
-            if (isPressed) pressedNow.push(b);
+          // Master Dynamics Compressor (prevents clipping on dense drawings)
+          compressor = audioCtx.createDynamicsCompressor();
+          compressor.threshold.value = -16;
+          compressor.knee.value = 18;
+          compressor.ratio.value = 4;
+          compressor.attack.value = 0.008;
+          compressor.release.value = 0.22;
 
-            // Strictly edge-triggered: released -> pressed
-            if (isPressed && !wasPressed) {
-              updateHardwareStatusUI(gamepads);
+          masterGain = audioCtx.createGain();
+          masterGain.gain.value = 0.88;
 
-              if (settingsOpen && learningSwitchIndex !== null) {
-                config.choices[learningSwitchIndex].gamepadBtn = b;
-                document.getElementById(`map-idx-${learningSwitchIndex}`).textContent = b;
-                stopLearningMode();
-                showToast(`Switch ${learningSwitchIndex + 1} mapped to Button ${b}`);
-              } else if (sessionStarted && !settingsOpen) {
-                // Physical switches NEVER wake the Staff UI
-                if (b === config.choices[0].gamepadBtn) {
-                  triggerSwitch(0);
-                } else if (b === config.choices[1].gamepadBtn) {
-                  triggerSwitch(1);
-                }
+          compressor.connect(masterGain);
+          masterGain.connect(audioCtx.destination);
+
+          // Procedural 2.6s Stereo Hall Reverb
+          reverbNode = audioCtx.createConvolver();
+          reverbNode.buffer = createImpulseResponse(audioCtx, 2.6, 2.6);
+          reverbSend = audioCtx.createGain();
+          reverbSend.gain.value = 0.42;
+          const reverbFilter = audioCtx.createBiquadFilter();
+          reverbFilter.type = 'lowpass';
+          reverbFilter.frequency.value = 3400;
+
+          reverbSend.connect(reverbNode);
+          reverbNode.connect(reverbFilter);
+          reverbFilter.connect(compressor);
+
+          // Tempo-Synced Dotted-Eighth Stereo Ping-Pong Delay
+          delaySend = audioCtx.createGain();
+          delaySend.gain.value = 0.24;
+          delayWet = audioCtx.createGain();
+          delayWet.gain.value = 0.65;
+
+          delayLeft = audioCtx.createDelay(2.0);
+          delayRight = audioCtx.createDelay(2.0);
+          delayFeedbackL = audioCtx.createGain();
+          delayFeedbackR = audioCtx.createGain();
+          delayFeedbackL.gain.value = 0.28;
+          delayFeedbackR.gain.value = 0.28;
+
+          const delayTone = audioCtx.createBiquadFilter();
+          delayTone.type = 'lowpass';
+          delayTone.frequency.value = 2400;
+
+          const panL = audioCtx.createStereoPanner ? audioCtx.createStereoPanner() : null;
+          const panR = audioCtx.createStereoPanner ? audioCtx.createStereoPanner() : null;
+
+          delaySend.connect(delayTone);
+          delayTone.connect(delayLeft);
+          delayLeft.connect(delayFeedbackL);
+          delayFeedbackL.connect(delayRight);
+          delayRight.connect(delayFeedbackR);
+          delayFeedbackR.connect(delayLeft);
+
+          if (panL && panR) {
+            panL.pan.value = -0.55;
+            panR.pan.value = 0.55;
+            delayLeft.connect(panL);
+            delayRight.connect(panR);
+            panL.connect(delayWet);
+            panR.connect(delayWet);
+          } else {
+            delayLeft.connect(delayWet);
+            delayRight.connect(delayWet);
+          }
+          delayWet.connect(compressor);
+          updateDelayTempo();
+
+          // Persistent Bowed Cello Section (with wood-body resonance + gentle vibrato)
+          celloOsc1 = audioCtx.createOscillator();
+          celloOsc2 = audioCtx.createOscillator();
+          celloSub = audioCtx.createOscillator();
+          celloOsc1.type = 'sawtooth';
+          celloOsc2.type = 'sawtooth';
+          celloSub.type = 'triangle';
+          celloOsc2.detune.value = 6; // Warm ensemble richness
+
+          const celloVib = audioCtx.createOscillator();
+          const celloVibGain = audioCtx.createGain();
+          celloVib.frequency.value = 4.6;
+          celloVibGain.gain.value = 1.6;
+          celloVib.connect(celloVibGain);
+          celloVibGain.connect(celloOsc1.frequency);
+          celloVibGain.connect(celloOsc2.frequency);
+
+          celloFilter = audioCtx.createBiquadFilter();
+          celloFilter.type = 'lowpass';
+          celloFilter.frequency.value = 480;
+          celloFilter.Q.value = 1.1;
+
+          // Subtle wooden cello body formant boost
+          const bodyPeak = audioCtx.createBiquadFilter();
+          bodyPeak.type = 'peaking';
+          bodyPeak.frequency.value = 220;
+          bodyPeak.Q.value = 1.8;
+          bodyPeak.gain.value = 4.2;
+
+          celloGain = audioCtx.createGain();
+          celloGain.gain.value = 0.0001;
+
+          const subGain = audioCtx.createGain();
+          subGain.gain.value = 0.45;
+          const sawGain = audioCtx.createGain();
+          sawGain.gain.value = 0.34;
+
+          celloOsc1.connect(sawGain);
+          celloOsc2.connect(sawGain);
+          celloSub.connect(subGain);
+          sawGain.connect(celloFilter);
+          subGain.connect(celloFilter);
+          celloFilter.connect(bodyPeak);
+          bodyPeak.connect(celloGain);
+          celloGain.connect(compressor);
+          celloGain.connect(reverbSend);
+
+          const now = audioCtx.currentTime;
+          celloOsc1.frequency.setValueAtTime(65.41, now);
+          celloOsc2.frequency.setValueAtTime(65.41, now);
+          celloSub.frequency.setValueAtTime(65.41, now);
+
+          celloOsc1.start(now);
+          celloOsc2.start(now);
+          celloSub.start(now);
+          celloVib.start(now);
+        }
+
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+      }
+
+      function updateDelayTempo() {
+        if (!audioCtx || !delayLeft || !delayRight) return;
+        const loopSec = SPEED_DURATIONS[settings.speed];
+        const stepSec = loopSec / TOTAL_STEPS; // eighth note
+        const dottedEighth = Math.min(1.2, stepSec * 1.5);
+        const now = audioCtx.currentTime;
+        delayLeft.delayTime.setTargetAtTime(dottedEighth, now, 0.08);
+        delayRight.delayTime.setTargetAtTime(dottedEighth * 0.75, now, 0.08);
+      }
+
+      function triggerCello(midi, durationSec, volume = 0.24) {
+        if (!audioCtx || !celloGain) return;
+        const now = audioCtx.currentTime;
+        const freq = midiToFreq(midi);
+        celloFreqVisual = freq;
+        celloEnergy = Math.min(1, celloEnergy + 0.65);
+
+        // Smooth portamento glide
+        celloOsc1.frequency.setTargetAtTime(freq, now, 0.09);
+        celloOsc2.frequency.setTargetAtTime(freq, now, 0.09);
+        celloSub.frequency.setTargetAtTime(freq, now, 0.09);
+
+        // Bow swell filter + envelope
+        celloFilter.frequency.cancelScheduledValues(now);
+        celloFilter.frequency.setTargetAtTime(320, now, 0.05);
+        celloFilter.frequency.linearRampToValueAtTime(760, now + Math.min(0.75, durationSec * 0.45));
+        celloFilter.frequency.linearRampToValueAtTime(420, now + durationSec);
+
+        celloGain.gain.cancelScheduledValues(now);
+        celloGain.gain.setTargetAtTime(volume, now, 0.22);
+        celloGain.gain.setTargetAtTime(0.0001, now + Math.max(0.35, durationSec * 0.85), 0.45);
+      }
+
+      function silenceCello() {
+        if (!audioCtx || !celloGain) return;
+        const now = audioCtx.currentTime;
+        celloGain.gain.cancelScheduledValues(now);
+        celloGain.gain.setTargetAtTime(0.0001, now, 0.25);
+      }
+
+      function triggerStringPad(midis, durationSec) {
+        if (!audioCtx) return;
+        const now = audioCtx.currentTime;
+        const groupGain = audioCtx.createGain();
+        const filter = audioCtx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(700, now);
+        filter.frequency.linearRampToValueAtTime(1450, now + durationSec * 0.45);
+        filter.frequency.linearRampToValueAtTime(650, now + durationSec);
+
+        const peak = 0.068 / Math.max(1, midis.length * 0.45);
+        groupGain.gain.setValueAtTime(0.0001, now);
+        groupGain.gain.linearRampToValueAtTime(peak, now + Math.min(1.1, durationSec * 0.35));
+        groupGain.gain.setValueAtTime(peak * 0.88, now + durationSec * 0.72);
+        groupGain.gain.exponentialRampToValueAtTime(0.0001, now + durationSec + 0.65);
+
+        filter.connect(groupGain);
+        groupGain.connect(compressor);
+        groupGain.connect(reverbSend);
+
+        midis.forEach((m, idx) => {
+          const osc = audioCtx.createOscillator();
+          osc.type = idx % 2 === 0 ? 'triangle' : 'sawtooth';
+          osc.frequency.setValueAtTime(midiToFreq(m), now);
+          osc.detune.setValueAtTime((idx - 2) * 4.5, now);
+          osc.connect(filter);
+          osc.start(now);
+          osc.stop(now + durationSec + 0.75);
+        });
+      }
+
+      // Auto-blended orchestral lead voice by pitch height:
+      // Low = Felt Piano/Marimba, Mid = Concert Harp + Warm Flute, High = Celesta Shimmer
+      function playOrchestralVoice(midi, { velocity = 0.22, duration = 1.1, pan = 0, delayAmt = 0.3, voiceHint = 'auto' } = {}) {
+        if (!audioCtx) return;
+        const now = audioCtx.currentTime;
+        const freq = midiToFreq(midi);
+
+        const outGain = audioCtx.createGain();
+        const panner = audioCtx.createStereoPanner ? audioCtx.createStereoPanner() : null;
+
+        if (panner) {
+          panner.pan.setValueAtTime(Math.max(-0.75, Math.min(0.75, pan)), now);
+          outGain.connect(panner);
+          panner.connect(compressor);
+          panner.connect(reverbSend);
+          if (delayAmt > 0) {
+            const dSend = audioCtx.createGain();
+            dSend.gain.value = delayAmt;
+            panner.connect(dSend);
+            dSend.connect(delaySend);
+          }
+        } else {
+          outGain.connect(compressor);
+          outGain.connect(reverbSend);
+        }
+
+        const mode = voiceHint !== 'auto'
+          ? voiceHint
+          : (midi < 60 ? 'felt' : midi < 74 ? 'harpFlute' : 'celesta');
+
+        if (mode === 'felt') {
+          // Warm Felt Piano / Soft Marimba
+          const osc1 = audioCtx.createOscillator();
+          const osc2 = audioCtx.createOscillator();
+          const filter = audioCtx.createBiquadFilter();
+          osc1.type = 'sine';
+          osc2.type = 'triangle';
+          osc1.frequency.setValueAtTime(freq, now);
+          osc2.frequency.setValueAtTime(freq * 2, now);
+
+          const h2Gain = audioCtx.createGain();
+          h2Gain.gain.setValueAtTime(0.22, now);
+          h2Gain.gain.exponentialRampToValueAtTime(0.01, now + 0.32);
+
+          filter.type = 'lowpass';
+          filter.frequency.setValueAtTime(1600, now);
+          filter.frequency.exponentialRampToValueAtTime(420, now + duration);
+
+          outGain.gain.setValueAtTime(0.0001, now);
+          outGain.gain.linearRampToValueAtTime(velocity * 1.05, now + 0.018);
+          outGain.gain.exponentialRampToValueAtTime(0.0001, now + duration + 0.25);
+
+          osc1.connect(filter);
+          osc2.connect(h2Gain);
+          h2Gain.connect(filter);
+          filter.connect(outGain);
+
+          osc1.start(now);
+          osc2.start(now);
+          osc1.stop(now + duration + 0.32);
+          osc2.stop(now + duration + 0.32);
+        } else if (mode === 'harpFlute' || mode === 'harp') {
+          // Concert Harp pluck + gentle airy flute bloom
+          const pluck = audioCtx.createOscillator();
+          const bloom = audioCtx.createOscillator();
+          const filter = audioCtx.createBiquadFilter();
+
+          pluck.type = 'triangle';
+          bloom.type = 'sine';
+          pluck.frequency.setValueAtTime(freq, now);
+          bloom.frequency.setValueAtTime(freq, now);
+
+          filter.type = 'lowpass';
+          filter.frequency.setValueAtTime(3200, now);
+          filter.frequency.exponentialRampToValueAtTime(880, now + duration);
+
+          const pluckGain = audioCtx.createGain();
+          pluckGain.gain.setValueAtTime(0.0001, now);
+          pluckGain.gain.linearRampToValueAtTime(velocity, now + 0.012);
+          pluckGain.gain.exponentialRampToValueAtTime(0.0001, now + duration + 0.35);
+
+          pluck.connect(filter);
+          filter.connect(pluckGain);
+          pluckGain.connect(outGain);
+
+          pluck.start(now);
+          pluck.stop(now + duration + 0.42);
+
+          if (mode === 'harpFlute') {
+            const fluteGain = audioCtx.createGain();
+            fluteGain.gain.setValueAtTime(0.0001, now);
+            fluteGain.gain.linearRampToValueAtTime(velocity * 0.42, now + 0.16);
+            fluteGain.gain.exponentialRampToValueAtTime(0.0001, now + duration + 0.45);
+            bloom.connect(fluteGain);
+            fluteGain.connect(outGain);
+            bloom.start(now);
+            bloom.stop(now + duration + 0.5);
+          }
+        } else {
+          // Shimmering Celesta / Soft Bell
+          const main = audioCtx.createOscillator();
+          const overtone = audioCtx.createOscillator();
+          main.type = 'sine';
+          overtone.type = 'sine';
+          main.frequency.setValueAtTime(freq, now);
+          overtone.frequency.setValueAtTime(freq * 3, now);
+
+          const ovGain = audioCtx.createGain();
+          ovGain.gain.setValueAtTime(velocity * 0.16, now);
+          ovGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.42);
+
+          outGain.gain.setValueAtTime(0.0001, now);
+          outGain.gain.linearRampToValueAtTime(velocity * 0.78, now + 0.01);
+          outGain.gain.exponentialRampToValueAtTime(0.0001, now + duration + 0.55);
+
+          main.connect(outGain);
+          overtone.connect(ovGain);
+          ovGain.connect(outGain);
+
+          main.start(now);
+          overtone.start(now);
+          main.stop(now + duration + 0.62);
+          overtone.stop(now + 0.48);
+        }
+      }
+
+      // ============================================================
+      // 4. MUSICAL MAPPING & 5-SHAPE RECOGNITION
+      // ============================================================
+      function yToMidi(yNorm, barIdx, preferChordTone = false) {
+        const mood = MOODS[settings.mood];
+        const scale = mood.scale;
+        const clamped = Math.max(0.04, Math.min(0.96, yNorm));
+        // Higher on screen = higher pitch
+        const idx = Math.round((1 - clamped) * (scale.length - 1));
+        const rawMidi = scale[Math.max(0, Math.min(scale.length - 1, idx))];
+
+        if (!preferChordTone) return rawMidi;
+
+        const bar = mood.bars[barIdx % 4];
+        // Snap gently to the nearest chord tone within +/- 2 semitones
+        let best = rawMidi;
+        let minDist = 99;
+        for (const candidate of scale) {
+          const pc = candidate % 12;
+          if (bar.tones.includes(pc)) {
+            const dist = Math.abs(candidate - rawMidi);
+            if (dist < minDist) {
+              minDist = dist;
+              best = candidate;
+            }
+          }
+        }
+        return minDist <= 3 ? best : rawMidi;
+      }
+
+      function yToColor(yNorm, alpha = 1) {
+        // Warm amber-gold (low) -> emerald/teal (mid) -> sky-cyan/violet (high)
+        const h = 28 + (1 - Math.max(0, Math.min(1, yNorm))) * 235;
+        const s = settings.theme === 'dark' ? 88 : 78;
+        const l = settings.theme === 'dark' ? 66 : 46;
+        return `hsla(${Math.round(h)}, ${s}%, ${l}%, ${alpha})`;
+      }
+
+      function analyzeStrokeShape(stroke) {
+        const pts = stroke.points;
+        if (pts.length <= 3) {
+          stroke.shape = 'dot';
+          return;
+        }
+
+        let totalLen = 0;
+        let minX = 1, maxX = 0, minY = 1, maxY = 0;
+        for (let i = 0; i < pts.length; i++) {
+          const p = pts[i];
+          if (p.x < minX) minX = p.x;
+          if (p.x > maxX) maxX = p.x;
+          if (p.y < minY) minY = p.y;
+          if (p.y > maxY) maxY = p.y;
+          if (i > 0) {
+            totalLen += Math.hypot(p.x - pts[i - 1].x, p.y - pts[i - 1].y);
+          }
+        }
+
+        const span = Math.hypot(maxX - minX, maxY - minY);
+        if (totalLen < 0.035 && span < 0.035) {
+          stroke.shape = 'dot';
+          return;
+        }
+
+        const first = pts[0];
+        const last = pts[pts.length - 1];
+        const endDist = Math.hypot(last.x - first.x, last.y - first.y);
+
+        // Circle / Closed Loop
+        if (totalLen > 0.14 && endDist < Math.max(0.08, span * 0.38)) {
+          stroke.shape = 'loop';
+          stroke.center = { x: (minX + maxX) * 0.5, y: (minY + maxY) * 0.5 };
+          return;
+        }
+
+        // Count vertical direction reversals (waves/zigzags) & sharp angles
+        let reversals = 0;
+        let sharpCorners = 0;
+        let lastDy = 0;
+        const step = Math.max(1, Math.floor(pts.length / 18));
+        for (let i = step; i < pts.length - step; i += step) {
+          const v1x = pts[i].x - pts[i - step].x;
+          const v1y = pts[i].y - pts[i - step].y;
+          const v2x = pts[i + step].x - pts[i].x;
+          const v2y = pts[i + step].y - pts[i].y;
+          const len1 = Math.hypot(v1x, v1y);
+          const len2 = Math.hypot(v2x, v2y);
+          if (len1 > 0.01 && len2 > 0.01) {
+            const dot = (v1x * v2x + v1y * v2y) / (len1 * len2);
+            if (dot < 0.25) sharpCorners++;
+          }
+          if (Math.abs(v1y) > 0.012) {
+            if (lastDy !== 0 && Math.sign(v1y) !== Math.sign(lastDy)) {
+              reversals++;
+            }
+            lastDy = v1y;
+          }
+        }
+
+        if (reversals >= 3) {
+          stroke.shape = 'wave';
+        } else if (sharpCorners >= 1 && sharpCorners <= 3 && totalLen > 0.12) {
+          stroke.shape = 'angle';
+        } else {
+          stroke.shape = 'line';
+        }
+      }
+
+      // ============================================================
+      // 5. SEQUENCER: ONE LINE = FULL ORCHESTRATION
+      // ============================================================
+      function spawnSparkle(xNorm, yNorm, color, count = 4) {
+        const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const n = reduced ? 1 : count;
+        for (let i = 0; i < n; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const speed = 0.25 + Math.random() * 0.9;
+          sparkles.push({
+            x: xNorm * width,
+            y: yNorm * height,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed - 0.35,
+            radius: 2.2 + Math.random() * 3.8,
+            life: 1,
+            decay: 0.014 + Math.random() * 0.014,
+            color
+          });
+        }
+      }
+
+      function spawnRipple(xNorm, yNorm, color, maxR = 64) {
+        ripples.push({
+          x: xNorm * width,
+          y: yNorm * height,
+          r: 8,
+          maxR,
+          life: 1,
+          color
+        });
+      }
+
+      function triggerStep(stepIdx) {
+        if (!strokes.length || !audioCtx) return;
+
+        const mood = MOODS[settings.mood];
+        const barIdx = Math.floor(stepIdx / STEPS_PER_BAR);
+        const stepInBar = stepIdx % STEPS_PER_BAR;
+        const bar = mood.bars[barIdx];
+        const loopSec = SPEED_DURATIONS[settings.speed];
+        const stepSec = loopSec / TOTAL_STEPS;
+        const barSec = stepSec * STEPS_PER_BAR;
+
+        // 1) Automatic Bowed Cello + Velvety String Pad across the 4-bar progression
+        if (stepInBar === 0) {
+          triggerCello(bar.root, barSec * 0.56, 0.24);
+          triggerStringPad(bar.pad, barSec * 1.05);
+        } else if (stepInBar === 4) {
+          triggerCello(bar.pass, barSec * 0.54, 0.20);
+        }
+
+        // 2) Sample strokes at this x-slice
+        const stepStart = stepIdx / TOTAL_STEPS;
+        const stepEnd = (stepIdx + 1) / TOTAL_STEPS;
+        const stepCenter = (stepStart + stepEnd) * 0.5;
+        const isStrongBeat = stepInBar % 2 === 0;
+
+        const candidates = [];
+        for (const stroke of strokes) {
+          let sumY = 0;
+          let hits = 0;
+          const pts = stroke.points;
+
+          // Check direct points or segments crossing this step slice
+          for (let i = 0; i < pts.length; i++) {
+            const p = pts[i];
+            if (p.x >= stepStart - 0.008 && p.x <= stepEnd + 0.008) {
+              sumY += p.y;
+              hits++;
+            } else if (i > 0) {
+              const prev = pts[i - 1];
+              if ((prev.x < stepCenter && p.x > stepCenter) || (prev.x > stepCenter && p.x < stepCenter)) {
+                const t = (stepCenter - prev.x) / (p.x - prev.x);
+                sumY += prev.y + (p.y - prev.y) * t;
+                hits++;
               }
             }
-            prevGamepadButtons[g][b] = isPressed;
+          }
+
+          if (hits > 0) {
+            const avgY = sumY / hits;
+            candidates.push({
+              stroke,
+              y: avgY,
+              midi: yToMidi(avgY, barIdx, isStrongBeat)
+            });
           }
         }
 
-        if (settingsOpen) {
-          testerLiveBtn.textContent = pressedNow.length > 0
-            ? `Button ${pressedNow.join(', ')} pressed`
-            : 'None pressed';
-        }
+        const currentMidis = new Set();
 
-        requestAnimationFrame(pollGamepads);
-      }
-
-      // Keyboard Shortcuts
-      window.addEventListener('keydown', (e) => {
-        if (settingsOpen) {
-          if (e.key === 'Escape') closeSettings();
-          return;
-        }
-        if (!sessionStarted) return;
-        if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
-
-        // Switch keys 1 & 2 NEVER wake the Staff UI
-        if (e.key === '1') {
-          e.preventDefault();
-          triggerSwitch(0);
-          return;
-        }
-        if (e.key === '2') {
-          e.preventDefault();
-          triggerSwitch(1);
-          return;
-        }
-
-        // Staff shortcuts wake the Staff UI (except H which hides it)
-        const lower = e.key.toLowerCase();
-
-        if (lower === 'h') {
-          e.preventDefault();
-          hideStaffUiImmediately();
-          return;
-        }
-
-        if (lower === 's') {
-          e.preventDefault();
-          openSettings();
-          return;
-        }
-
-        if (e.key === 'Escape') {
-          e.preventDefault();
-          if (nativeYtUnlocked) {
-            setNativeYtUnlocked(false);
+        if (candidates.length > 0) {
+          // Anti-clutter guardrail: max 2 distinct lead voices per step so scribbles stay calm
+          candidates.sort((a, b) => a.y - b.y);
+          const picked = [];
+          if (candidates.length === 1) {
+            picked.push(candidates[0]);
           } else {
-            showChoiceScreen(true);
-            wakeStaffUi();
+            picked.push(candidates[0]); // Highest melody note
+            const lowest = candidates[candidates.length - 1];
+            if (Math.abs(lowest.midi - candidates[0].midi) >= 3) {
+              picked.push(lowest);
+            }
           }
-          return;
-        }
 
-        if (currentView === 'player' && ytPlayer && ytPlayerReady) {
-          if (e.code === 'Space') {
-            e.preventDefault();
-            togglePlayPause();
-            wakeStaffUi();
-          } else if (lower === 'm') {
-            e.preventDefault();
-            toggleMute();
-            wakeStaffUi();
-          } else if (e.key === 'ArrowLeft') {
-            e.preventDefault();
-            seekRelative(-30);
-            wakeStaffUi();
-          } else if (e.key === 'ArrowRight') {
-            e.preventDefault();
-            seekRelative(30);
-            wakeStaffUi();
-          }
-        }
-      });
+          picked.forEach((item, idx) => {
+            const pan = (stepCenter - 0.5) * 1.1;
+            const color = yToColor(item.y, 1);
+            item.stroke.glow = 1;
 
-      /* =======================================================================
-         STAFF CONTROL BAR ACTIONS
-         ======================================================================= */
-      function togglePlayPause() {
-        if (!ytPlayer || !ytPlayerReady) return;
-        const state = ytPlayer.getPlayerState();
-        if (state === YT.PlayerState.PLAYING) {
-          ytPlayer.pauseVideo();
+            // Sustain grace: if same pitch just rang on previous step, soften re-attack
+            const isRepeat = lastPlayedMidis.has(item.midi);
+            currentMidis.add(item.midi);
+
+            if (!isRepeat || isStrongBeat) {
+              const vel = isRepeat ? 0.11 : (idx === 0 ? 0.24 : 0.16);
+              playOrchestralVoice(item.midi, {
+                velocity: vel,
+                duration: stepSec * (isStrongBeat ? 2.8 : 2.0),
+                pan,
+                delayAmt: 0.34
+              });
+              spawnSparkle(stepCenter, item.y, color, isRepeat ? 2 : 5);
+              if (isStrongBeat) spawnRipple(stepCenter, item.y, color, 54);
+            }
+
+            // Shape-driven orchestral flourishes (subtle, musical, never cluttered)
+            if (idx === 0 && !isRepeat) {
+              if (item.stroke.shape === 'loop' && isStrongBeat) {
+                // Shimmering chord arpeggio on closed loops
+                const arp = [item.midi + 4, item.midi + 7, item.midi + 12];
+                arp.forEach((m, k) => {
+                  setTimeout(() => {
+                    if (isPlaying) {
+                      playOrchestralVoice(Math.min(84, m), {
+                        velocity: 0.11,
+                        duration: stepSec * 2.2,
+                        pan: pan * 0.7,
+                        voiceHint: 'celesta'
+                      });
+                    }
+                  }, (k + 1) * Math.min(130, stepSec * 280));
+                });
+                spawnRipple(stepCenter, item.y, color, 82);
+              } else if (item.stroke.shape === 'wave' && stepInBar % 2 === 1) {
+                // Delicate fluttering harp ornament on wave curves
+                setTimeout(() => {
+                  if (isPlaying) {
+                    const grace = yToMidi(Math.max(0.05, item.y - 0.08), barIdx, true);
+                    playOrchestralVoice(grace, {
+                      velocity: 0.11,
+                      duration: stepSec * 1.4,
+                      pan: -pan * 0.5,
+                      voiceHint: 'harp'
+                    });
+                  }
+                }, Math.min(120, stepSec * 450));
+              } else if (item.stroke.shape === 'angle' && isStrongBeat) {
+                // Warm open-fifth harmony swell
+                const fifth = Math.min(84, item.midi + 7);
+                playOrchestralVoice(fifth, {
+                  velocity: 0.12,
+                  duration: stepSec * 3.0,
+                  pan: -pan * 0.4,
+                  voiceHint: 'harpFlute'
+                });
+              } else if (item.stroke.shape === 'dot') {
+                // Resonant chime bell
+                playOrchestralVoice(Math.min(84, item.midi + 12), {
+                  velocity: 0.10,
+                  duration: stepSec * 3.2,
+                  pan,
+                  voiceHint: 'celesta'
+                });
+                spawnRipple(stepCenter, item.y, color, 72);
+              }
+            }
+          });
         } else {
-          ytPlayer.playVideo();
-        }
-      }
-
-      function seekRelative(deltaSec) {
-        if (!ytPlayer || !ytPlayerReady) return;
-        const cur = ytPlayer.getCurrentTime() || 0;
-        const dur = ytPlayer.getDuration() || 0;
-        const target = Math.max(0, Math.min(dur || cur + deltaSec, cur + deltaSec));
-        ytPlayer.seekTo(target, true);
-        timeCurrentEl.textContent = formatTime(target);
-        timelineSlider.value = Math.floor(target);
-      }
-
-      function toggleMute() {
-        if (!ytPlayer || !ytPlayerReady) return;
-        if (ytPlayer.isMuted()) {
-          ytPlayer.unMute();
-          iconVol.classList.remove('hidden');
-          iconMuted.classList.add('hidden');
-        } else {
-          ytPlayer.mute();
-          iconVol.classList.add('hidden');
-          iconMuted.classList.remove('hidden');
-        }
-      }
-
-      timelineSlider.addEventListener('pointerdown', () => {
-        isDraggingSlider = true;
-        clearTimeout(staffHideTimer);
-      });
-      timelineSlider.addEventListener('input', () => {
-        timeCurrentEl.textContent = formatTime(timelineSlider.value);
-      });
-      timelineSlider.addEventListener('change', () => {
-        if (ytPlayer && ytPlayerReady) {
-          ytPlayer.seekTo(Number(timelineSlider.value), true);
-        }
-        isDraggingSlider = false;
-        scheduleStaffUiHide();
-      });
-
-      volumeSlider.addEventListener('pointerdown', () => {
-        isDraggingSlider = true;
-        clearTimeout(staffHideTimer);
-      });
-      volumeSlider.addEventListener('input', () => {
-        if (ytPlayer && ytPlayerReady) {
-          const val = Number(volumeSlider.value);
-          ytPlayer.setVolume(val);
-          if (val > 0 && ytPlayer.isMuted()) {
-            ytPlayer.unMute();
-            iconVol.classList.remove('hidden');
-            iconMuted.classList.add('hidden');
+          // 3) Call-and-Response Auto-Harp across empty spaces
+          // Ensures even ONE tiny line creates a full, breathing orchestral piece!
+          if (stepInBar === 0 || stepInBar === 3 || stepInBar === 6) {
+            const patternIdx = (barIdx * 3 + (stepInBar === 0 ? 0 : stepInBar === 3 ? 1 : 2)) % bar.pad.length;
+            const arpMidi = bar.pad[patternIdx] + 12;
+            const arpY = 0.25 + ((84 - arpMidi) / 36) * 0.5;
+            playOrchestralVoice(arpMidi, {
+              velocity: 0.11,
+              duration: stepSec * 2.6,
+              pan: (stepCenter - 0.5) * 0.85,
+              delayAmt: 0.4,
+              voiceHint: 'harp'
+            });
+            spawnSparkle(stepCenter, Math.max(0.15, Math.min(0.82, arpY)), yToColor(arpY, 0.75), 2);
           }
         }
-      });
-      volumeSlider.addEventListener('change', () => {
-        isDraggingSlider = false;
-        scheduleStaffUiHide();
-      });
 
-      /* =======================================================================
-         STAFF SETTINGS DRAWER
-         ======================================================================= */
-      function stopLearningMode() {
-        learningSwitchIndex = null;
-        document.getElementById('btn-map-0').classList.remove('learning');
-        document.getElementById('btn-map-1').classList.remove('learning');
+        lastPlayedMidis = currentMidis;
       }
 
-      function openSettings() {
-        settingsOpen = true;
-        clearTimeout(staffHideTimer);
-        document.body.classList.remove('hide-cursor');
-        stopLearningMode();
-        updateHardwareStatusUI(navigator.getGamepads ? navigator.getGamepads() : []);
+      // Live drawing note preview (instant gentle cause-and-effect)
+      function playLivePreview(xNorm, yNorm, isFirstTouch = false) {
+        initAudio();
+        const nowMs = performance.now();
+        const barIdx = Math.min(3, Math.floor(xNorm * 4));
+        const bar = MOODS[settings.mood].bars[barIdx];
 
-        document.getElementById('input-opacity').value = config.uiOpacity;
-        document.getElementById('opacity-val').textContent = `${config.uiOpacity}%`;
-        document.getElementById('input-autohide').value = config.autoHideSec;
-        document.getElementById('autohide-val').textContent = `${config.autoHideSec.toFixed(1)}s`;
+        // Gentle live cello warmth if not already playing loop
+        if (!isPlaying && nowMs > liveCelloActiveUntil) {
+          triggerCello(bar.root, 2.2, 0.18);
+          liveCelloActiveUntil = nowMs + 1600;
+        }
 
-        document.getElementById('map-idx-0').textContent = config.choices[0].gamepadBtn;
-        document.getElementById('map-idx-1').textContent = config.choices[1].gamepadBtn;
+        if (!isFirstTouch && nowMs - audioLastLiveTime < 105) return;
+        audioLastLiveTime = nowMs;
 
-        document.getElementById('input-cooldown').value = config.cooldownSec;
-        document.getElementById('cooldown-val').textContent = `${config.cooldownSec.toFixed(1)}s`;
-        document.getElementById('input-restart-active').checked = config.restartActiveSwitch;
-
-        [0, 1].forEach((i) => {
-          document.getElementById(`input-title-${i}`).value = config.choices[i].title;
-          document.getElementById(`input-url-${i}`).value = config.choices[i].videoId;
-          document.getElementById(`input-resume-${i}`).checked = config.choices[i].resume;
+        const midi = yToMidi(yNorm, barIdx, isFirstTouch);
+        playOrchestralVoice(midi, {
+          velocity: isFirstTouch ? 0.24 : 0.16,
+          duration: isFirstTouch ? 1.4 : 0.9,
+          pan: (xNorm - 0.5) * 1.0,
+          delayAmt: 0.28
         });
 
-        settingsBackdrop.classList.remove('hidden');
+        const color = yToColor(yNorm, 1);
+        spawnSparkle(xNorm, yNorm, color, isFirstTouch ? 6 : 2);
+        if (isFirstTouch) spawnRipple(xNorm, yNorm, color, 68);
+      }
+
+      // ============================================================
+      // 6. POINTER, MULTI-TOUCH & HOVER DRAW (GLIDE MODE)
+      // ============================================================
+      function getNormPos(e) {
+        const rect = canvas.getBoundingClientRect();
+        return {
+          x: Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width)),
+          y: Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height))
+        };
+      }
+
+      function startStrokeAt(pos) {
+        hintEl.classList.add('hidden');
+        const stroke = {
+          points: [pos],
+          shape: 'line',
+          glow: 0.8
+        };
+        playLivePreview(pos.x, pos.y, true);
+        return stroke;
+      }
+
+      function extendStroke(stroke, pos) {
+        const pts = stroke.points;
+        const last = pts[pts.length - 1];
+        const dist = Math.hypot(pos.x - last.x, pos.y - last.y);
+        if (dist < 0.008) return;
+        pts.push(pos);
+        stroke.glow = 0.7;
+        playLivePreview(pos.x, pos.y, false);
+      }
+
+      function finishStroke(stroke) {
+        if (!stroke || !stroke.points.length) return;
+        analyzeStrokeShape(stroke);
+        strokes.push(stroke);
+
+        // Keep canvas smooth even after lots of play (cap at 36 strokes)
+        if (strokes.length > 36) {
+          strokes.shift();
+        }
+
+        if (settings.autoPlay && !isPlaying) {
+          setPlaying(true);
+        }
+      }
+
+      canvas.addEventListener('pointerdown', (e) => {
+        if (settingsOverlay.classList.contains('open')) return;
+        e.preventDefault();
+        maybeAutoFullscreen();
+        initAudio();
+        canvas.setPointerCapture && canvas.setPointerCapture(e.pointerId);
+        const pos = getNormPos(e);
+        const stroke = startStrokeAt(pos);
+        activePointers.set(e.pointerId, stroke);
+      });
+
+      canvas.addEventListener('pointermove', (e) => {
+        const pos = getNormPos(e);
+        hoverPos = { x: pos.x * width, y: pos.y * height, visible: true };
+
+        if (activePointers.has(e.pointerId)) {
+          e.preventDefault();
+          extendStroke(activePointers.get(e.pointerId), pos);
+          return;
+        }
+
+        // Hover Draw / Glide Mode (VOCAs, eye-gaze, mouse, Smart TV air-remote)
+        if (glideMode && !settingsOverlay.classList.contains('open')) {
+          initAudio();
+          if (!glideStroke) {
+            glideStroke = startStrokeAt(pos);
+          } else {
+            extendStroke(glideStroke, pos);
+          }
+          clearTimeout(glideIdleTimer);
+          glideIdleTimer = setTimeout(() => {
+            if (glideStroke) {
+              finishStroke(glideStroke);
+              glideStroke = null;
+            }
+          }, 520);
+        }
+      });
+
+      function endPointer(e) {
+        if (!activePointers.has(e.pointerId)) return;
+        const stroke = activePointers.get(e.pointerId);
+        activePointers.delete(e.pointerId);
+        finishStroke(stroke);
+      }
+
+      canvas.addEventListener('pointerup', endPointer);
+      canvas.addEventListener('pointercancel', endPointer);
+      canvas.addEventListener('pointerleave', () => {
+        hoverPos.visible = false;
+        if (glideStroke) {
+          clearTimeout(glideIdleTimer);
+          finishStroke(glideStroke);
+          glideStroke = null;
+        }
+      });
+
+      // ============================================================
+      // 7. CONTROLS & HELPER SETTINGS
+      // ============================================================
+      function setPlaying(nextState) {
+        initAudio();
+        if (nextState && strokes.length === 0) {
+          // Friendly nudge if user hits Play on an empty screen: draw a gentle starter ribbon!
+          const starter = {
+            points: [
+              { x: 0.14, y: 0.56 },
+              { x: 0.30, y: 0.44 },
+              { x: 0.50, y: 0.36 },
+              { x: 0.70, y: 0.46 },
+              { x: 0.86, y: 0.32 }
+            ],
+            shape: 'line',
+            glow: 1
+          };
+          strokes.push(starter);
+          hintEl.classList.add('hidden');
+        }
+
+        isPlaying = nextState;
+        playBtn.classList.toggle('playing', isPlaying);
+        playBtn.setAttribute('aria-pressed', String(isPlaying));
+        playBtn.setAttribute('aria-label', isPlaying ? 'Pause music' : 'Play music');
+        playLabel.textContent = isPlaying ? 'Pause' : 'Play';
+        playIcon.innerHTML = isPlaying
+          ? '<rect x="6" y="4" width="4.5" height="16" rx="1.5"></rect><rect x="13.5" y="4" width="4.5" height="16" rx="1.5"></rect>'
+          : '<polygon points="6,4 20,12 6,20"></polygon>';
+
+        if (isPlaying) {
+          lastFrameTime = performance.now();
+          lastStepIndex = -1;
+        } else {
+          silenceCello();
+          lastPlayedMidis.clear();
+        }
+      }
+
+      function toggleGlide() {
+        glideMode = !glideMode;
+        glideBtn.classList.toggle('active', glideMode);
+        glideBtn.setAttribute('aria-pressed', String(glideMode));
+        if (!glideMode && glideStroke) {
+          clearTimeout(glideIdleTimer);
+          finishStroke(glideStroke);
+          glideStroke = null;
+        }
+      }
+
+      function clearCanvas() {
+        strokes.length = 0;
+        activePointers.clear();
+        if (glideStroke) {
+          clearTimeout(glideIdleTimer);
+          glideStroke = null;
+        }
+        sparkles.length = 0;
+        ripples.length = 0;
+        setPlaying(false);
+        playheadNorm = 0;
+        hintEl.classList.remove('hidden');
+      }
+
+      playBtn.addEventListener('click', () => {
+        maybeAutoFullscreen();
+        setPlaying(!isPlaying);
+      });
+      glideBtn.addEventListener('click', () => {
+        maybeAutoFullscreen();
+        toggleGlide();
+      });
+      clearBtn.addEventListener('click', clearCanvas);
+
+      function openSettings() {
+        settingsOverlay.classList.add('open');
+        closeSettingsBtn.focus();
       }
 
       function closeSettings() {
-        settingsOpen = false;
-        stopLearningMode();
-        settingsBackdrop.classList.add('hidden');
-        if (currentView === 'player') {
-          scheduleStaffUiHide();
-        }
+        settingsOverlay.classList.remove('open');
+        settingsBtn.focus();
       }
 
-      function applySettingsFromDrawer() {
-        config.uiOpacity = parseInt(document.getElementById('input-opacity').value, 10) || 42;
-        config.autoHideSec = parseFloat(document.getElementById('input-autohide').value) || 2.5;
-        config.cooldownSec = parseFloat(document.getElementById('input-cooldown').value);
-        if (isNaN(config.cooldownSec)) config.cooldownSec = 2.5;
-        config.restartActiveSwitch = document.getElementById('input-restart-active').checked;
+      settingsBtn.addEventListener('click', openSettings);
+      closeSettingsBtn.addEventListener('click', closeSettings);
+      settingsOverlay.addEventListener('click', (e) => {
+        if (e.target === settingsOverlay) closeSettings();
+      });
 
-        [0, 1].forEach((i) => {
-          const newTitle = document.getElementById(`input-title-${i}`).value.trim();
-          const newId = extractYouTubeId(document.getElementById(`input-url-${i}`).value);
-          const newResume = document.getElementById(`input-resume-${i}`).checked;
+      document.querySelectorAll('.chip-row').forEach((row) => {
+        const key = row.dataset.setting;
+        row.addEventListener('click', (e) => {
+          const btn = e.target.closest('.chip');
+          if (!btn) return;
+          row.querySelectorAll('.chip').forEach((c) => c.classList.remove('selected'));
+          btn.classList.add('selected');
 
-          if (newId && newId !== config.choices[i].videoId) {
-            savedTimestamps[i] = 0;
-            persistTimestamps();
+          const val = btn.dataset.value;
+          if (key === 'mood') {
+            settings.mood = val;
+          } else if (key === 'speed') {
+            settings.speed = val;
+            updateDelayTempo();
+          } else if (key === 'theme') {
+            settings.theme = val;
+            document.body.classList.toggle('light-theme', val === 'light');
+          } else if (key === 'autoPlay') {
+            settings.autoPlay = (val === 'on');
+          } else if (key === 'autoFullscreen') {
+            settings.autoFullscreen = (val === 'on');
+            if (settings.autoFullscreen && !getFullscreenElement()) {
+              enterFullscreen();
+            }
           }
-
-          config.choices[i].title = newTitle || DEFAULT_CONFIG.choices[i].title;
-          config.choices[i].videoId = newId || DEFAULT_CONFIG.choices[i].videoId;
-          config.choices[i].resume = newResume;
         });
+      });
 
-        applyAppearanceTokens();
-        saveConfig();
-        renderChoiceTitles();
-        closeSettings();
-        showToast('Settings saved');
+      // Keyboard / Switch / Smart TV Remote support
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && settingsOverlay.classList.contains('open')) {
+          closeSettings();
+          return;
+        }
+        if (settingsOverlay.classList.contains('open')) return;
+
+        const key = e.key.toLowerCase();
+        if (e.code === 'Space' || e.key === 'Enter') {
+          if (document.activeElement && document.activeElement.tagName === 'BUTTON') return;
+          e.preventDefault();
+          maybeAutoFullscreen();
+          setPlaying(!isPlaying);
+        } else if (key === 'g') {
+          e.preventDefault();
+          toggleGlide();
+        } else if (key === 'f') {
+          e.preventDefault();
+          toggleFullscreen();
+        } else if (key === 'c' || e.key === 'Backspace' || e.key === 'Delete') {
+          e.preventDefault();
+          clearCanvas();
+        } else if (key === 'm') {
+          const order = ['sunny', 'calm', 'dreamy'];
+          const next = order[(order.indexOf(settings.mood) + 1) % order.length];
+          settings.mood = next;
+          document.querySelectorAll('[data-setting="mood"] .chip').forEach((c) => {
+            c.classList.toggle('selected', c.dataset.value === next);
+          });
+        } else if (key === 's') {
+          openSettings();
+        }
+      });
+
+      // ============================================================
+      // 8. CALM SENSORY VISUAL RENDERER
+      // ============================================================
+      function resize() {
+        width = window.innerWidth;
+        height = window.innerHeight;
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.floor(width * dpr);
+        canvas.height = Math.floor(height * dpr);
+        canvas.style.width = width + 'px';
+        canvas.style.height = height + 'px';
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       }
 
-      function resetToDefaults() {
-        config = structuredClone(DEFAULT_CONFIG);
-        savedTimestamps = [0, 0];
-        saveConfig();
-        persistTimestamps();
-        applyAppearanceTokens();
-        renderChoiceTitles();
-        openSettings();
-        showToast('Reset to default settings');
+      window.addEventListener('resize', resize);
+      window.addEventListener('orientationchange', () => setTimeout(resize, 120));
+      resize();
+
+      function drawStroke(stroke, isLive = false) {
+        const pts = stroke.points;
+        if (!pts.length) return;
+
+        const glowBoost = stroke.glow || 0;
+        const avgY = pts.reduce((acc, p) => acc + p.y, 0) / pts.length;
+        const baseColor = yToColor(avgY, isLive ? 0.95 : 0.88);
+        const haloColor = yToColor(avgY, settings.theme === 'dark' ? (0.28 + glowBoost * 0.25) : (0.18 + glowBoost * 0.18));
+
+        if (pts.length === 1 || stroke.shape === 'dot') {
+          const p = pts[0];
+          const x = p.x * width;
+          const y = p.y * height;
+          const r = 11 + glowBoost * 7;
+
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(x, y, r * 2.1, 0, Math.PI * 2);
+          ctx.fillStyle = haloColor;
+          ctx.fill();
+
+          ctx.beginPath();
+          ctx.arc(x, y, r, 0, Math.PI * 2);
+          ctx.fillStyle = baseColor;
+          ctx.fill();
+          ctx.restore();
+          return;
+        }
+
+        // Smooth quadratic aurora ribbon
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+
+        // Outer luminous aura
+        ctx.beginPath();
+        ctx.moveTo(pts[0].x * width, pts[0].y * height);
+        for (let i = 1; i < pts.length - 1; i++) {
+          const xc = ((pts[i].x + pts[i + 1].x) * 0.5) * width;
+          const yc = ((pts[i].y + pts[i + 1].y) * 0.5) * height;
+          ctx.quadraticCurveTo(pts[i].x * width, pts[i].y * height, xc, yc);
+        }
+        const last = pts[pts.length - 1];
+        ctx.lineTo(last.x * width, last.y * height);
+
+        ctx.strokeStyle = haloColor;
+        ctx.lineWidth = 22 + glowBoost * 10;
+        ctx.stroke();
+
+        // Core ribbon with pitch gradient
+        const grad = ctx.createLinearGradient(0, height * 0.08, 0, height * 0.92);
+        grad.addColorStop(0, yToColor(0.08, 0.96));
+        grad.addColorStop(0.5, yToColor(0.5, 0.96));
+        grad.addColorStop(1, yToColor(0.92, 0.96));
+
+        ctx.strokeStyle = grad;
+        ctx.lineWidth = 7.5 + glowBoost * 3;
+        ctx.stroke();
+
+        // Crisp inner core highlight
+        ctx.strokeStyle = settings.theme === 'dark' ? 'rgba(255,255,255,0.65)' : 'rgba(255,255,255,0.75)';
+        ctx.lineWidth = 2.2;
+        ctx.stroke();
+
+        // Subtle halo indicator for closed loops
+        if (stroke.shape === 'loop' && stroke.center && isPlaying) {
+          const t = performance.now() * 0.0022;
+          const ox = stroke.center.x * width + Math.cos(t) * 18;
+          const oy = stroke.center.y * height + Math.sin(t) * 18;
+          ctx.beginPath();
+          ctx.arc(ox, oy, 4.5, 0, Math.PI * 2);
+          ctx.fillStyle = settings.theme === 'dark' ? 'rgba(255,255,255,0.8)' : baseColor;
+          ctx.fill();
+        }
+        ctx.restore();
       }
 
-      /* =======================================================================
-         WIRE UP BUTTONS & INITIALIZE
-         ======================================================================= */
-      document.getElementById('btn-start-fullscreen').addEventListener('click', () => startSession(true));
-      document.getElementById('btn-start-windowed').addEventListener('click', () => startSession(false));
+      function drawCelloWave(nowSec) {
+        if (celloEnergy < 0.01) return;
+        const baseY = height - 110;
+        const amp = 10 + celloEnergy * 24;
+        const freqFactor = 0.008 + (celloFreqVisual / 220) * 0.006;
 
-      document.getElementById('card-0').addEventListener('click', () => triggerSwitch(0));
-      document.getElementById('card-1').addEventListener('click', () => triggerSwitch(1));
+        ctx.save();
+        ctx.beginPath();
+        for (let x = 0; x <= width; x += 14) {
+          const y = baseY + Math.sin(x * freqFactor + nowSec * 2.2) * amp * Math.sin((x / width) * Math.PI);
+          if (x === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.strokeStyle = settings.theme === 'dark'
+          ? `rgba(251, 191, 36, ${0.14 + celloEnergy * 0.28})`
+          : `rgba(217, 119, 6, ${0.12 + celloEnergy * 0.24})`;
+        ctx.lineWidth = 4;
+        ctx.lineCap = 'round';
+        ctx.stroke();
+        ctx.restore();
+      }
 
-      document.getElementById('btn-choice-fullscreen').addEventListener('click', toggleFullscreen);
-      document.getElementById('btn-choice-settings').addEventListener('click', openSettings);
-      document.getElementById('btn-error-return').addEventListener('click', () => showChoiceScreen(false));
-      relockPill.addEventListener('click', () => setNativeYtUnlocked(false));
+      function render(now) {
+        const dt = Math.min(0.1, (now - lastFrameTime) / 1000);
+        lastFrameTime = now;
 
-      // Staff Bar buttons
-      document.getElementById('btn-play-pause').addEventListener('click', togglePlayPause);
-      document.getElementById('btn-skip-back').addEventListener('click', () => seekRelative(-30));
-      document.getElementById('btn-skip-fwd').addEventListener('click', () => seekRelative(30));
-      document.getElementById('btn-mute').addEventListener('click', toggleMute);
-      btnCaptions.addEventListener('click', toggleCaptions);
-      document.getElementById('btn-quick-0').addEventListener('click', () => {
-        saveOutgoingTimestamp();
-        startPlayback(0, false);
-      });
-      document.getElementById('btn-quick-1').addEventListener('click', () => {
-        saveOutgoingTimestamp();
-        startPlayback(1, false);
-      });
-      document.getElementById('btn-choices').addEventListener('click', () => showChoiceScreen(true));
-      document.getElementById('btn-unlock-yt').addEventListener('click', () => setNativeYtUnlocked(!nativeYtUnlocked));
-      document.getElementById('btn-open-settings').addEventListener('click', openSettings);
-      document.getElementById('btn-hide-bar').addEventListener('click', hideStaffUiImmediately);
+        // Advance playhead & trigger beat-quantized orchestration
+        if (isPlaying && strokes.length > 0) {
+          const loopSec = SPEED_DURATIONS[settings.speed];
+          playheadNorm = (playheadNorm + dt / loopSec) % 1;
+          const stepIdx = Math.floor(playheadNorm * TOTAL_STEPS);
+          if (stepIdx !== lastStepIndex) {
+            lastStepIndex = stepIdx;
+            triggerStep(stepIdx);
+          }
+        }
 
-      // Live appearance sliders
-      document.getElementById('input-opacity').addEventListener('input', (e) => {
-        config.uiOpacity = parseInt(e.target.value, 10);
-        document.getElementById('opacity-val').textContent = `${config.uiOpacity}%`;
-        applyAppearanceTokens();
-      });
-      document.getElementById('input-autohide').addEventListener('input', (e) => {
-        config.autoHideSec = parseFloat(e.target.value);
-        document.getElementById('autohide-val').textContent = `${config.autoHideSec.toFixed(1)}s`;
-      });
-      document.getElementById('input-cooldown').addEventListener('input', (e) => {
-        document.getElementById('cooldown-val').textContent = `${parseFloat(e.target.value).toFixed(1)}s`;
-      });
+        // Decay visual energy smoothly
+        celloEnergy = Math.max(0, celloEnergy - dt * 0.36);
 
-      // Reset saved positions
-      document.getElementById('btn-reset-pos-0').addEventListener('click', () => {
-        savedTimestamps[0] = 0;
-        persistTimestamps();
-        showToast('Switch 1 saved position reset to 0:00');
-      });
-      document.getElementById('btn-reset-pos-1').addEventListener('click', () => {
-        savedTimestamps[1] = 0;
-        persistTimestamps();
-        showToast('Switch 2 saved position reset to 0:00');
-      });
+        ctx.clearRect(0, 0, width, height);
 
-      // Hardware button mapping
-      document.getElementById('btn-map-0').addEventListener('click', () => {
-        stopLearningMode();
-        learningSwitchIndex = 0;
-        document.getElementById('btn-map-0').classList.add('learning');
-        showToast('Press the physical Blue arcade button now...');
-      });
-      document.getElementById('btn-map-1').addEventListener('click', () => {
-        stopLearningMode();
-        learningSwitchIndex = 1;
-        document.getElementById('btn-map-1').classList.add('learning');
-        showToast('Press the physical Yellow arcade button now...');
-      });
+        // Subtle 4-bar musical pulse dividers
+        ctx.save();
+        const isDark = settings.theme === 'dark';
+        const activeBar = isPlaying ? Math.floor(playheadNorm * 4) : -1;
 
-      // Drawer actions
-      document.getElementById('btn-close-settings').addEventListener('click', closeSettings);
-      document.getElementById('btn-save-settings').addEventListener('click', applySettingsFromDrawer);
-      document.getElementById('btn-drawer-choices').addEventListener('click', () => {
-        closeSettings();
-        showChoiceScreen(true);
-      });
-      document.getElementById('btn-drawer-fullscreen').addEventListener('click', toggleFullscreen);
-      document.getElementById('btn-reset-defaults').addEventListener('click', resetToDefaults);
-      settingsBackdrop.addEventListener('click', (e) => {
-        if (e.target === settingsBackdrop) closeSettings();
-      });
+        for (let b = 0; b < 4; b++) {
+          const bx = (b / 4) * width;
+          if (b === activeBar) {
+            ctx.fillStyle = isDark ? 'rgba(56, 189, 248, 0.035)' : 'rgba(2, 132, 199, 0.045)';
+            ctx.fillRect(bx, 0, width / 4, height);
+          }
+          if (b > 0) {
+            ctx.beginPath();
+            ctx.moveTo(bx, 0);
+            ctx.lineTo(bx, height);
+            ctx.strokeStyle = isDark ? 'rgba(255, 255, 255, 0.055)' : 'rgba(15, 23, 42, 0.065)';
+            ctx.lineWidth = 1;
+            ctx.stroke();
+          }
+        }
+        ctx.restore();
 
-      // Bootstrap on load
-      window.addEventListener('load', () => {
-        applyAppearanceTokens();
-        renderChoiceTitles();
-        loadYouTubeAPI();
-        requestAnimationFrame(pollGamepads);
-      });
+        // Gentle breathing Cello wave along bottom
+        drawCelloWave(now * 0.001);
+
+        // Completed strokes
+        for (const stroke of strokes) {
+          if (stroke.glow > 0) {
+            stroke.glow = Math.max(0, stroke.glow - dt * 1.8);
+          }
+          drawStroke(stroke, false);
+        }
+
+        // Active live strokes
+        for (const stroke of activePointers.values()) {
+          drawStroke(stroke, true);
+        }
+        if (glideStroke) {
+          drawStroke(glideStroke, true);
+        }
+
+        // Expanding ripples
+        for (let i = ripples.length - 1; i >= 0; i--) {
+          const rp = ripples[i];
+          rp.r += (rp.maxR - rp.r) * 0.08 + 0.6;
+          rp.life -= 0.024;
+          if (rp.life <= 0) {
+            ripples.splice(i, 1);
+            continue;
+          }
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(rp.x, rp.y, rp.r, 0, Math.PI * 2);
+          ctx.strokeStyle = rp.color.replace(/[\d.]+\)$/, `${(rp.life * 0.65).toFixed(2)})`);
+          ctx.lineWidth = 2.5;
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Floating light motes
+        for (let i = sparkles.length - 1; i >= 0; i--) {
+          const sp = sparkles[i];
+          sp.x += sp.vx;
+          sp.y += sp.vy;
+          sp.life -= sp.decay;
+          if (sp.life <= 0) {
+            sparkles.splice(i, 1);
+            continue;
+          }
+          ctx.save();
+          ctx.globalAlpha = sp.life;
+          ctx.beginPath();
+          ctx.arc(sp.x, sp.y, sp.radius * sp.life, 0, Math.PI * 2);
+          ctx.fillStyle = sp.color;
+          ctx.fill();
+          ctx.restore();
+        }
+
+        // Aurora Playhead beam
+        if (isPlaying) {
+          const px = playheadNorm * width;
+          ctx.save();
+          const beam = ctx.createLinearGradient(px - 26, 0, px + 26, 0);
+          beam.addColorStop(0, 'rgba(56, 189, 248, 0)');
+          beam.addColorStop(0.5, isDark ? 'rgba(125, 211, 252, 0.28)' : 'rgba(2, 132, 199, 0.22)');
+          beam.addColorStop(1, 'rgba(56, 189, 248, 0)');
+          ctx.fillStyle = beam;
+          ctx.fillRect(px - 26, 0, 52, height);
+
+          ctx.beginPath();
+          ctx.moveTo(px, 0);
+          ctx.lineTo(px, height);
+          ctx.strokeStyle = isDark ? 'rgba(224, 242, 254, 0.78)' : 'rgba(2, 132, 199, 0.68)';
+          ctx.lineWidth = 2.5;
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Hover Draw (Glide Mode) cursor halo
+        if (glideMode && hoverPos.visible) {
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(hoverPos.x, hoverPos.y, 24, 0, Math.PI * 2);
+          ctx.strokeStyle = isDark ? 'rgba(56, 189, 248, 0.75)' : 'rgba(2, 132, 199, 0.75)';
+          ctx.lineWidth = 3;
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.arc(hoverPos.x, hoverPos.y, 6, 0, Math.PI * 2);
+          ctx.fillStyle = isDark ? '#7dd3fc' : '#0284c7';
+          ctx.fill();
+          ctx.restore();
+        }
+
+        requestAnimationFrame(render);
+      }
+
+      requestAnimationFrame(render);
     })();
   </script>
 </body>
