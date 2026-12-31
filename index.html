@@ -433,6 +433,14 @@
       </div>
 
       <div class="setting-group">
+        <span class="setting-label">Bass Drone (Cello)</span>
+        <div class="chip-row" data-setting="bassDrone">
+          <button type="button" class="chip selected" data-value="on">On</button>
+          <button type="button" class="chip" data-value="off">Off</button>
+        </div>
+      </div>
+
+      <div class="setting-group">
         <span class="setting-label">Screen Look</span>
         <div class="chip-row" data-setting="theme">
           <button type="button" class="chip selected" data-value="dark">Dark Glow</button>
@@ -457,7 +465,7 @@
       </div>
 
       <p class="helper-note">
-        <strong>Keyboard / Switch shortcuts:</strong> Space or Enter = Play/Pause &bull; G = Hover Draw (for eye-gaze, VOCAs, or TV remotes) &bull; F = Fullscreen &bull; C = Clear &bull; M = Change Mood.
+        <strong>Keyboard / Switch shortcuts:</strong> Space or Enter = Play/Pause &bull; G = Hover Draw (for eye-gaze, VOCAs, or TV remotes) &bull; F = Fullscreen &bull; B = Bass Drone &bull; C = Clear &bull; M = Change Mood.
       </p>
     </div>
   </div>
@@ -513,6 +521,7 @@
       const settings = {
         mood: 'sunny',
         speed: 'normal',
+        bassDrone: true,
         theme: 'dark',
         autoPlay: true,
         autoFullscreen: true
@@ -841,7 +850,7 @@
       }
 
       function triggerCello(midi, durationSec, volume = 0.24) {
-        if (!audioCtx || !celloGain) return;
+        if (!settings.bassDrone || !audioCtx || !celloGain) return;
         const now = audioCtx.currentTime;
         const freq = midiToFreq(midi);
         celloFreqVisual = freq;
@@ -867,11 +876,22 @@
         if (!audioCtx || !celloGain) return;
         const now = audioCtx.currentTime;
         celloGain.gain.cancelScheduledValues(now);
-        celloGain.gain.setTargetAtTime(0.0001, now, 0.25);
+        celloGain.gain.setTargetAtTime(0.0001, now, 0.18);
       }
 
-      function triggerStringPad(midis, durationSec) {
-        if (!audioCtx) return;
+      function setBassDrone(enabled) {
+        settings.bassDrone = !!enabled;
+        document.querySelectorAll('[data-setting="bassDrone"] .chip').forEach((c) => {
+          c.classList.toggle('selected', c.dataset.value === (settings.bassDrone ? 'on' : 'off'));
+        });
+        if (!settings.bassDrone) {
+          silenceCello();
+          celloEnergy = 0;
+        }
+      }
+
+      function triggerStringPad(midis, durationSec, volumeScale = 1.0) {
+        if (!audioCtx || !midis.length) return;
         const now = audioCtx.currentTime;
         const groupGain = audioCtx.createGain();
         const filter = audioCtx.createBiquadFilter();
@@ -880,7 +900,7 @@
         filter.frequency.linearRampToValueAtTime(1450, now + durationSec * 0.45);
         filter.frequency.linearRampToValueAtTime(650, now + durationSec);
 
-        const peak = 0.068 / Math.max(1, midis.length * 0.45);
+        const peak = (0.068 * volumeScale) / Math.max(1, midis.length * 0.45);
         groupGain.gain.setValueAtTime(0.0001, now);
         groupGain.gain.linearRampToValueAtTime(peak, now + Math.min(1.1, durationSec * 0.35));
         groupGain.gain.setValueAtTime(peak * 0.88, now + durationSec * 0.72);
@@ -1179,12 +1199,18 @@
         const stepSec = loopSec / TOTAL_STEPS;
         const barSec = stepSec * STEPS_PER_BAR;
 
-        // 1) Automatic Bowed Cello + Velvety String Pad across the 4-bar progression
+        // 1) Automatic Bowed Cello (toggleable) + Velvety String Pad across the 4-bar progression
         if (stepInBar === 0) {
-          triggerCello(bar.root, barSec * 0.56, 0.24);
-          triggerStringPad(bar.pad, barSec * 1.05);
+          if (settings.bassDrone) {
+            triggerCello(bar.root, barSec * 0.56, 0.24);
+          }
+          // When bass drone is off, drop the lowest pad note and keep upper strings whisper-light
+          const padNotes = settings.bassDrone ? bar.pad : bar.pad.slice(1);
+          triggerStringPad(padNotes, barSec * 1.05, settings.bassDrone ? 1.0 : 0.55);
         } else if (stepInBar === 4) {
-          triggerCello(bar.pass, barSec * 0.54, 0.20);
+          if (settings.bassDrone) {
+            triggerCello(bar.pass, barSec * 0.54, 0.20);
+          }
         }
 
         // 2) Sample strokes at this x-slice
@@ -1342,8 +1368,8 @@
         const barIdx = Math.min(3, Math.floor(xNorm * 4));
         const bar = MOODS[settings.mood].bars[barIdx];
 
-        // Gentle live cello warmth if not already playing loop
-        if (!isPlaying && nowMs > liveCelloActiveUntil) {
+        // Gentle live cello warmth if bass drone is enabled and loop is paused
+        if (settings.bassDrone && !isPlaying && nowMs > liveCelloActiveUntil) {
           triggerCello(bar.root, 2.2, 0.18);
           liveCelloActiveUntil = nowMs + 1600;
         }
@@ -1573,6 +1599,8 @@
           } else if (key === 'speed') {
             settings.speed = val;
             updateDelayTempo();
+          } else if (key === 'bassDrone') {
+            setBassDrone(val === 'on');
           } else if (key === 'theme') {
             settings.theme = val;
             document.body.classList.toggle('light-theme', val === 'light');
@@ -1607,6 +1635,9 @@
         } else if (key === 'f') {
           e.preventDefault();
           toggleFullscreen();
+        } else if (key === 'b') {
+          e.preventDefault();
+          setBassDrone(!settings.bassDrone);
         } else if (key === 'c' || e.key === 'Backspace' || e.key === 'Delete') {
           e.preventDefault();
           clearCanvas();
@@ -1718,7 +1749,7 @@
       }
 
       function drawCelloWave(nowSec) {
-        if (celloEnergy < 0.01) return;
+        if (!settings.bassDrone || celloEnergy < 0.01) return;
         const baseY = height - 110;
         const amp = 10 + celloEnergy * 24;
         const freqFactor = 0.008 + (celloFreqVisual / 220) * 0.006;
