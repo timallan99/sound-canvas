@@ -31,6 +31,15 @@
       --chip-active: #38bdf8;
       --chip-active-text: #041322;
       --focus-ring: #facc15;
+      --pill-dot-off: rgba(248, 250, 252, 0.3);
+      --pill-bass-bg: rgba(251, 191, 36, 0.2);
+      --pill-bass-border: rgba(251, 191, 36, 0.65);
+      --pill-bass-text: #fde68a;
+      --pill-bass-dot: #fbbf24;
+      --pill-strings-bg: rgba(56, 189, 248, 0.2);
+      --pill-strings-border: rgba(56, 189, 248, 0.65);
+      --pill-strings-text: #bae6fd;
+      --pill-strings-dot: #38bdf8;
     }
 
     body.light-theme {
@@ -57,6 +66,15 @@
       --chip-active: #0284c7;
       --chip-active-text: #ffffff;
       --focus-ring: #d97706;
+      --pill-dot-off: rgba(15, 23, 42, 0.25);
+      --pill-bass-bg: rgba(217, 119, 6, 0.14);
+      --pill-bass-border: rgba(217, 119, 6, 0.55);
+      --pill-bass-text: #92400e;
+      --pill-bass-dot: #d97706;
+      --pill-strings-bg: rgba(2, 132, 199, 0.14);
+      --pill-strings-border: rgba(2, 132, 199, 0.55);
+      --pill-strings-text: #075985;
+      --pill-strings-dot: #0284c7;
     }
 
     * {
@@ -119,6 +137,107 @@
       font-size: clamp(1.05rem, 2.8vw, 1.35rem);
       font-weight: 500;
       line-height: 1.45;
+    }
+
+    /* Subtle brief status toast positioned safely below top corner controls */
+    #toast {
+      position: fixed;
+      top: max(74px, calc(env(safe-area-inset-top) + 64px));
+      left: 50%;
+      transform: translateX(-50%) translateY(-6px);
+      padding: 8px 16px;
+      border-radius: 999px;
+      background: var(--dock-bg);
+      border: 1px solid var(--dock-border);
+      color: var(--btn-text);
+      font-size: 0.92rem;
+      font-weight: 600;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      z-index: 30;
+      white-space: nowrap;
+    }
+
+    #toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Quiet top-left layer pills (Bass & Strings) */
+    #layerPills {
+      position: fixed;
+      top: max(14px, env(safe-area-inset-top));
+      left: max(14px, env(safe-area-inset-left));
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      z-index: 20;
+    }
+
+    .layer-pill {
+      height: 48px;
+      padding: 0 15px;
+      border-radius: 999px;
+      border: 1px solid var(--dock-border);
+      background: var(--dock-bg);
+      color: var(--btn-text);
+      font-size: 0.94rem;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      opacity: 0.56;
+      transition: opacity 0.2s ease, transform 0.12s ease, background 0.2s ease, border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+      white-space: nowrap;
+    }
+
+    .layer-pill:hover, .layer-pill:focus-visible {
+      opacity: 0.92;
+    }
+
+    .layer-pill:active {
+      transform: scale(0.96);
+    }
+
+    .pill-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--pill-dot-off);
+      transition: background 0.2s ease, box-shadow 0.2s ease;
+      flex-shrink: 0;
+    }
+
+    #bassPill.active {
+      opacity: 0.96;
+      background: var(--pill-bass-bg);
+      border-color: var(--pill-bass-border);
+      color: var(--pill-bass-text);
+      box-shadow: 0 0 16px rgba(251, 191, 36, 0.2);
+    }
+
+    #bassPill.active .pill-dot {
+      background: var(--pill-bass-dot);
+      box-shadow: 0 0 8px var(--pill-bass-dot);
+    }
+
+    #stringsPill.active {
+      opacity: 0.96;
+      background: var(--pill-strings-bg);
+      border-color: var(--pill-strings-border);
+      color: var(--pill-strings-text);
+      box-shadow: 0 0 16px rgba(56, 189, 248, 0.2);
+    }
+
+    #stringsPill.active .pill-dot {
+      background: var(--pill-strings-dot);
+      box-shadow: 0 0 8px var(--pill-strings-dot);
     }
 
     /* Subtle top-right helper buttons (Fullscreen + Settings) */
@@ -338,6 +457,22 @@
       padding-top: 12px;
     }
 
+    @media (max-width: 420px) {
+      .layer-pill {
+        height: 44px;
+        padding: 0 12px;
+        font-size: 0.88rem;
+        gap: 6px;
+      }
+      .top-icon-btn {
+        width: 44px;
+        height: 44px;
+      }
+      #topTools {
+        gap: 8px;
+      }
+    }
+
     @media (min-width: 600px) {
       .dock-btn {
         flex-direction: row;
@@ -357,7 +492,21 @@
 
   <div id="hint" aria-live="polite">
     <h1>Draw to make music</h1>
-    <p>Draw one line anywhere and listen to the whole orchestra play.</p>
+    <p>Draw one line anywhere and listen to your music play.</p>
+  </div>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <div id="layerPills" role="group" aria-label="Backing layers">
+    <button id="bassPill" class="layer-pill" type="button" aria-pressed="false" aria-label="Toggle Bass Drone" title="Bass Drone (B)">
+      <span class="pill-dot" aria-hidden="true"></span>
+      <span>Bass</span>
+    </button>
+
+    <button id="stringsPill" class="layer-pill" type="button" aria-pressed="false" aria-label="Toggle String Pad" title="String Pad (P)">
+      <span class="pill-dot" aria-hidden="true"></span>
+      <span>Strings</span>
+    </button>
   </div>
 
   <div id="topTools">
@@ -435,8 +584,16 @@
       <div class="setting-group">
         <span class="setting-label">Bass Drone (Cello)</span>
         <div class="chip-row" data-setting="bassDrone">
-          <button type="button" class="chip selected" data-value="on">On</button>
-          <button type="button" class="chip" data-value="off">Off</button>
+          <button type="button" class="chip" data-value="on">On</button>
+          <button type="button" class="chip selected" data-value="off">Off</button>
+        </div>
+      </div>
+
+      <div class="setting-group">
+        <span class="setting-label">String Pad (Chords)</span>
+        <div class="chip-row" data-setting="stringPad">
+          <button type="button" class="chip" data-value="on">On</button>
+          <button type="button" class="chip selected" data-value="off">Off</button>
         </div>
       </div>
 
@@ -465,7 +622,7 @@
       </div>
 
       <p class="helper-note">
-        <strong>Keyboard / Switch shortcuts:</strong> Space or Enter = Play/Pause &bull; G = Hover Draw (for eye-gaze, VOCAs, or TV remotes) &bull; F = Fullscreen &bull; B = Bass Drone &bull; C = Clear &bull; M = Change Mood.
+        <strong>Keyboard / Switch shortcuts:</strong> Space or Enter = Play/Pause &bull; G = Hover Draw (for eye-gaze, VOCAs, or TV remotes) &bull; F = Fullscreen &bull; B = Bass Drone &bull; P = String Pad &bull; C = Clear &bull; M = Change Mood.
       </p>
     </div>
   </div>
@@ -521,7 +678,8 @@
       const settings = {
         mood: 'sunny',
         speed: 'normal',
-        bassDrone: true,
+        bassDrone: false,
+        stringPad: false,
         theme: 'dark',
         autoPlay: true,
         autoFullscreen: true
@@ -533,6 +691,9 @@
       const canvas = document.getElementById('stage');
       const ctx = canvas.getContext('2d');
       const hintEl = document.getElementById('hint');
+      const toastEl = document.getElementById('toast');
+      const bassPill = document.getElementById('bassPill');
+      const stringsPill = document.getElementById('stringsPill');
       const playBtn = document.getElementById('playBtn');
       const playLabel = document.getElementById('playLabel');
       const playIcon = document.getElementById('playIcon');
@@ -557,6 +718,7 @@
       let glideMode = false;
       let glideStroke = null;
       let glideIdleTimer = null;
+      let toastTimer = null;
       let hoverPos = { x: -100, y: -100, visible: false };
       let autoFullscreenAttempted = false;
 
@@ -568,6 +730,15 @@
       let celloFreqVisual = 110;
       let audioLastLiveTime = 0;
       let liveCelloActiveUntil = 0;
+
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          toastEl.classList.remove('show');
+        }, 1500);
+      }
 
       // ============================================================
       // 2B. FULLSCREEN ENGINE (AUTO ON FIRST GESTURE + TOGGLE)
@@ -603,7 +774,6 @@
             const p = req.call(docEl, { navigationUI: 'hide' });
             if (p && typeof p.catch === 'function') {
               p.catch(() => {
-                // Fallback without options object for older browsers
                 try {
                   const p2 = req.call(docEl);
                   if (p2 && typeof p2.catch === 'function') p2.catch(() => {});
@@ -679,6 +849,9 @@
       let celloSub = null;
       let celloFilter = null;
       let celloGain = null;
+
+      // Tracked active string pad voices so they can be silenced immediately
+      const activePadVoices = new Set();
 
       function midiToFreq(midi) {
         return 440 * Math.pow(2, (midi - 69) / 12);
@@ -876,22 +1049,80 @@
         if (!audioCtx || !celloGain) return;
         const now = audioCtx.currentTime;
         celloGain.gain.cancelScheduledValues(now);
-        celloGain.gain.setTargetAtTime(0.0001, now, 0.18);
+        celloGain.gain.setTargetAtTime(0.0001, now, 0.08);
       }
 
-      function setBassDrone(enabled) {
+      function silenceStringPad() {
+        if (!audioCtx) return;
+        const now = audioCtx.currentTime;
+        for (const voice of activePadVoices) {
+          try {
+            voice.gain.gain.cancelScheduledValues(now);
+            voice.gain.gain.setTargetAtTime(0.0001, now, 0.06);
+            voice.oscs.forEach((o) => {
+              try { o.stop(now + 0.25); } catch (_) {}
+            });
+          } catch (_) {}
+        }
+        activePadVoices.clear();
+      }
+
+      function setBassDrone(enabled, notify = false) {
         settings.bassDrone = !!enabled;
+        bassPill.classList.toggle('active', settings.bassDrone);
+        bassPill.setAttribute('aria-pressed', String(settings.bassDrone));
         document.querySelectorAll('[data-setting="bassDrone"] .chip').forEach((c) => {
           c.classList.toggle('selected', c.dataset.value === (settings.bassDrone ? 'on' : 'off'));
         });
+
         if (!settings.bassDrone) {
           silenceCello();
           celloEnergy = 0;
+        } else if (isPlaying && strokes.length > 0) {
+          // Immediate gentle fade-in on the current bar so testers hear it right away
+          initAudio();
+          const barIdx = Math.min(3, Math.floor(playheadNorm * 4));
+          const barProgress = (playheadNorm * 4) % 1;
+          const barSec = SPEED_DURATIONS[settings.speed] / 4;
+          const remSec = Math.max(1.2, (1 - barProgress) * barSec);
+          const bar = MOODS[settings.mood].bars[barIdx];
+          triggerCello(barProgress < 0.5 ? bar.root : bar.pass, Math.min(remSec, barSec * 0.58), 0.22);
+        }
+
+        if (notify) {
+          showToast(`Bass: ${settings.bassDrone ? 'On' : 'Off'}`);
+        }
+      }
+
+      function setStringPad(enabled, notify = false) {
+        settings.stringPad = !!enabled;
+        stringsPill.classList.toggle('active', settings.stringPad);
+        stringsPill.setAttribute('aria-pressed', String(settings.stringPad));
+        document.querySelectorAll('[data-setting="stringPad"] .chip').forEach((c) => {
+          c.classList.toggle('selected', c.dataset.value === (settings.stringPad ? 'on' : 'off'));
+        });
+
+        if (!settings.stringPad) {
+          silenceStringPad();
+        } else if (isPlaying && strokes.length > 0) {
+          // Immediate gentle fade-in on the current bar so testers hear it right away
+          initAudio();
+          const barIdx = Math.min(3, Math.floor(playheadNorm * 4));
+          const barProgress = (playheadNorm * 4) % 1;
+          const barSec = SPEED_DURATIONS[settings.speed] / 4;
+          const remSec = Math.max(1.4, (1 - barProgress) * barSec);
+          const bar = MOODS[settings.mood].bars[barIdx];
+          const padNotes = settings.bassDrone ? bar.pad : bar.pad.slice(1);
+          triggerStringPad(padNotes, remSec, settings.bassDrone ? 1.0 : 0.65);
+        }
+
+        if (notify) {
+          showToast(`Strings: ${settings.stringPad ? 'On' : 'Off'}`);
         }
       }
 
       function triggerStringPad(midis, durationSec, volumeScale = 1.0) {
-        if (!audioCtx || !midis.length) return;
+        if (!settings.stringPad || !audioCtx || !midis.length) return;
         const now = audioCtx.currentTime;
         const groupGain = audioCtx.createGain();
         const filter = audioCtx.createBiquadFilter();
@@ -910,6 +1141,10 @@
         groupGain.connect(compressor);
         groupGain.connect(reverbSend);
 
+        const oscs = [];
+        const voice = { gain: groupGain, oscs };
+        activePadVoices.add(voice);
+
         midis.forEach((m, idx) => {
           const osc = audioCtx.createOscillator();
           osc.type = idx % 2 === 0 ? 'triangle' : 'sawtooth';
@@ -918,7 +1153,14 @@
           osc.connect(filter);
           osc.start(now);
           osc.stop(now + durationSec + 0.75);
+          oscs.push(osc);
         });
+
+        if (oscs.length > 0) {
+          oscs[0].onended = () => {
+            activePadVoices.delete(voice);
+          };
+        }
       }
 
       // Auto-blended orchestral lead voice by pitch height:
@@ -1199,14 +1441,15 @@
         const stepSec = loopSec / TOTAL_STEPS;
         const barSec = stepSec * STEPS_PER_BAR;
 
-        // 1) Automatic Bowed Cello (toggleable) + Velvety String Pad across the 4-bar progression
+        // 1) Optional Bowed Cello + String Pad across the 4-bar progression
         if (stepInBar === 0) {
           if (settings.bassDrone) {
             triggerCello(bar.root, barSec * 0.56, 0.24);
           }
-          // When bass drone is off, drop the lowest pad note and keep upper strings whisper-light
-          const padNotes = settings.bassDrone ? bar.pad : bar.pad.slice(1);
-          triggerStringPad(padNotes, barSec * 1.05, settings.bassDrone ? 1.0 : 0.55);
+          if (settings.stringPad) {
+            const padNotes = settings.bassDrone ? bar.pad : bar.pad.slice(1);
+            triggerStringPad(padNotes, barSec * 1.05, settings.bassDrone ? 1.0 : 0.65);
+          }
         } else if (stepInBar === 4) {
           if (settings.bassDrone) {
             triggerCello(bar.pass, barSec * 0.54, 0.20);
@@ -1342,7 +1585,6 @@
           });
         } else {
           // 3) Call-and-Response Auto-Harp across empty spaces
-          // Ensures even ONE tiny line creates a full, breathing orchestral piece!
           if (stepInBar === 0 || stepInBar === 3 || stepInBar === 6) {
             const patternIdx = (barIdx * 3 + (stepInBar === 0 ? 0 : stepInBar === 3 ? 1 : 2)) % bar.pad.length;
             const arpMidi = bar.pad[patternIdx] + 12;
@@ -1530,6 +1772,7 @@
           lastStepIndex = -1;
         } else {
           silenceCello();
+          silenceStringPad();
           lastPlayedMidis.clear();
         }
       }
@@ -1558,6 +1801,16 @@
         playheadNorm = 0;
         hintEl.classList.remove('hidden');
       }
+
+      bassPill.addEventListener('click', () => {
+        maybeAutoFullscreen();
+        setBassDrone(!settings.bassDrone, false);
+      });
+
+      stringsPill.addEventListener('click', () => {
+        maybeAutoFullscreen();
+        setStringPad(!settings.stringPad, false);
+      });
 
       playBtn.addEventListener('click', () => {
         maybeAutoFullscreen();
@@ -1600,7 +1853,9 @@
             settings.speed = val;
             updateDelayTempo();
           } else if (key === 'bassDrone') {
-            setBassDrone(val === 'on');
+            setBassDrone(val === 'on', false);
+          } else if (key === 'stringPad') {
+            setStringPad(val === 'on', false);
           } else if (key === 'theme') {
             settings.theme = val;
             document.body.classList.toggle('light-theme', val === 'light');
@@ -1637,7 +1892,10 @@
           toggleFullscreen();
         } else if (key === 'b') {
           e.preventDefault();
-          setBassDrone(!settings.bassDrone);
+          setBassDrone(!settings.bassDrone, true);
+        } else if (key === 'p') {
+          e.preventDefault();
+          setStringPad(!settings.stringPad, true);
         } else if (key === 'c' || e.key === 'Backspace' || e.key === 'Delete') {
           e.preventDefault();
           clearCanvas();
@@ -1648,6 +1906,7 @@
           document.querySelectorAll('[data-setting="mood"] .chip').forEach((c) => {
             c.classList.toggle('selected', c.dataset.value === next);
           });
+          showToast(`Mood: ${next.charAt(0).toUpperCase() + next.slice(1)}`);
         } else if (key === 's') {
           openSettings();
         }
